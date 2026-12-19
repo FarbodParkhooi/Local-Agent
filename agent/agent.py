@@ -12,14 +12,14 @@ class Agent_data:
 
 class Agent():
     def __init__(self, data:Agent_data):
-        self.classifier_model = data.Classifier_model
-        self.translator_model = data.Translator_model
-        self.agent_model = data.Agent_model
+        self.Classifier_model = data.Classifier_model
+        self.Translator_model = data.Translator_model
+        self.Agent_model = data.Agent_model
         self.max_turns = data.max_turns
         self.client = data.client
-        cls_hist = self._validate_history(data.Agent_data.Classifier_model[2], data.Agent_data.Classifier_model[1])
-        trn_hist = self._validate_history(data.Agent_data.Translator_model[2], data.Agent_data.Translator_model[1])
-        agn_hist = self._validate_history(data.Agent_data.Agent_model[2], data.Agent_data.Agent_model[1])
+        self.cls_hist = self._validate_history(list(data.Classifier_model[2]), data.Classifier_model[1])
+        self.trn_hist = self._validate_history(list(data.Translator_model[2]), data.Translator_model[1])
+        self.agn_hist = self._validate_history(list(data.Agent_model[2]), data.Agent_model[1])
 
     # Validating histories
     @staticmethod
@@ -28,44 +28,53 @@ class Agent():
             history.insert(0, {"role": "system", "content": system_prompt})
         return history
     
-    def _classify(self, text:str) -> Classification:
+    def _classify(self, text: str) -> Classification:
+        self.cls_hist.append({"role": "user", "content": text})
         cls_model = self.client.chat(
-            messages=self.cls_hist.append({"role": "user", "content": text}),
+            messages=self.cls_hist,
             model=self.Classifier_model[0],
             options=self.Classifier_model[3],
             keep_alive=self.Classifier_model[4],
             format=Classification.model_json_schema(),
         )
-
+        raw = cls_model.message.content or ""
         try:
-            output = Classification.model_validate_json(cls_model.message.content or "")
-            self.cls_hist.append({"role": "user", "content": output})
+            output = Classification.model_validate_json(raw)
+            self.cls_hist.append({"role": "assistant", "content": raw})
             return output
         except Exception:
-            # Classifier produced something unparseable — safe fallback.
-            return Classification(
+            fallback = Classification(
                 reason="fallback: classifier output invalid",
                 mode="normal",
                 level="balanced",
-            ) 
+            )
+            self.cls_hist.append({"role": "assistant", "content": fallback.model_dump_json()})
+            return fallback
 
     def _translate(self, text:str) -> str:
         if not text or not text.strip():
             return ""
+        self.trn_hist.append({"role": "user", "content": text})
         trn_model = self.client.chat(
-            messages=self.trn_hist.append({"role": "user", "content": text}),
+            messages=self.trn_hist,
             model=self.Translator_model[0],
             options=self.Translator_model[3],
             keep_alive=self.Translator_model[4],
         )
         output = (trn_model.message.content or "").strip()
-        self.trn_hist.append({"role": "user", "content": output})
+        self.trn_hist.append({"role": "assistant", "content": output})
         return output
 
     def run(self, user_input:str) -> str:
         # 1. Classify
-        classification = self._classify(user_input)
-        use_thinking = classification.mode == "thinking" or "/think" in user_input
+        if "/think" in user_input:
+            user_input = user_input.replace("/think")
+            classification = self._classify(user_input)
+            use_thinking = True
+        else:
+            classification = self._classify(user_input)
+            use_thinking = classification.mode == "thinking"
+            
 
         # 2. Translate (if thinking)
         text = user_input
@@ -74,17 +83,21 @@ class Agent():
         
         # 3. Setting the temperature
         temperature = LEVEL_TO_TEMP[classification.level]
-        agent_options = {**self.3], "temperature": temperature}
+        agent_options = {**self.Agent_model[3], "temperature": temperature}
+        self.agn_hist.append({"role": "user", "content": text})
 
         for _ in range(self.max_turns):
             agn_model = self.client.chat(
-                messages=self.agn_hist.append({"role": "user", "content": text}),
+                messages=self.agn_hist,
                 model=self.Agent_model[0],
                 options=agent_options,
                 keep_alive=self.Agent_model[4],
+                think=use_thinking
             )
 
-            output = agn_model.message
-            self.agn_hist.append({"role": "user", "content": output})
-
-            return output
+            output = agn_model.message.model_dump()
+            self.agn_hist.append(output)
+        
+            if not agn_model.message.tool_calls:
+                return (classification, agn_model)
+        return "[agent] hit max_turns without a final answer"
