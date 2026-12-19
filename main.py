@@ -3,6 +3,7 @@ from agent.classifier.classifier_model import task_classifier_model
 from agent.translator.translator_model import translator_model
 from agent.agent import Agent, Agent_data
 from agent.main_model import agent_model
+from agent.tools import file_reader
 from ollama import Client
 from pathlib import Path
 import json
@@ -18,6 +19,7 @@ CHAT_HISTORY          = load_history(BASE_DIR / "agent" / "agent_history.hist")
 CLASSIFIER_HISTORY    = load_history(BASE_DIR / "agent" / "classifier" / "classifier_history.hist")
 TRANSLATOR_HISTORY    = load_history(BASE_DIR / "agent" / "translator" / "translator_history.hist")
 AGENT_MODEL           = "qwen3.5:9b"
+TOOL_LIST             = (file_reader.read_file, )
 
 # Defining config data
 cls_config = task_classifier_model(model_name="qwen2.5:0.5b-instruct") # qwen2.5:1.5b-instruct
@@ -32,6 +34,7 @@ agent_data = Agent_data(
     Agent_model=(AGENT_MODEL, AGENT_SOUL, CHAT_HISTORY, agt_config.options, agt_config.keep_alive),
     max_turns=10,
     client=client,
+    tool_list=TOOL_LIST
 )
 
 agent = Agent(agent_data)
@@ -46,9 +49,9 @@ def main():
             print(f"< {output}")
 
         except KeyboardInterrupt:
-            agent.save_history("classifier", BASE_DIR / "agent" / "classifier" / "history.soul")
-            agent.save_history("translator", BASE_DIR / "agent" / "translator" / "history.soul")
-            agent.save_history("agent",      BASE_DIR / "agent" / "history.soul")
+            agent.save_history("classifier", BASE_DIR / "agent" / "classifier" / "classifier_history.hist")
+            agent.save_history("translator", BASE_DIR / "agent" / "translator" / "translator_history.hist")
+            agent.save_history("agent",      BASE_DIR / "agent" / "agent_history.hist")
             break
 
 if __name__ == "__main__":
