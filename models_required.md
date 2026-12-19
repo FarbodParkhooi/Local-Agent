@@ -1,5 +1,3 @@
-# Temperature Classification
-
 # Prompt Upgrader
 
 # A model to detect the parts those need translations
