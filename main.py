@@ -4,9 +4,25 @@ from agent.translator.translator_model import translator_model
 from agent.agent import Agent, Agent_data
 from agent.main_model import agent_model
 from agent.tools.file_reader import *
+from utilites import begin_agent
+from colorama import init, Fore
 from ollama import Client
 from pathlib import Path
 import json
+init()
+
+(soul_validated, soul_details) = begin_agent.validate_soul_files()
+(hist_validated, hist_details) = begin_agent.validate_history_files()
+
+if not soul_validated:
+    print(f"{Fore.RED} [-] {soul_details}")
+    print(f"{Fore.YELLOW} [!] You can pull repo again to get the souls again.")
+    quit()
+else: 
+    print(f"{Fore.GREEN} [+] Souls are available.")
+
+if not hist_validated:  print(f"{Fore.RED} [-] {hist_details}")
+else:                   print(f"{Fore.GREEN} [+] {hist_details}")
 
 # Default values
 def load_history(path: Path) -> list[dict]:
@@ -40,7 +56,7 @@ agent_data = Agent_data(
 agent = Agent(agent_data)
 
 def main():
-    print("[AGENT STARTED]")
+    print(f"{Fore.GREEN} [+] AGENT STARTED {Fore.RESET}")
     while True:
         try:
             user_input = input("> ")
