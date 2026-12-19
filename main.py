@@ -1,14 +1,45 @@
-import ollama
-from ollama import Client, AsyncClient, ResponseError
+# importing libraries
+from agent.classifier.classifier_model import task_classifier_model
+from agent.translator.translator_model import translator_model
+from agent.agent import Agent, Agent_data
+from agent.main_model import agent_model
+from ollama import Client
+from pathlib import Path
 
-# Uses OLLAMA_HOST env var if host is omitted; default is http://localhost:11434
-client = Client()
+# Default values
+BASE_DIR              = Path(__file__).resolve().parent
+CLASSIFIER_SOUL       = (BASE_DIR / "agent" / "classifier" / "classifier.soul").read_text(encoding="utf-8")
+TRANSLATOR_SOUL       = (BASE_DIR / "agent" / "translator" / "translator.soul").read_text(encoding="utf-8")
+AGENT_SOUL            = (BASE_DIR / "agent" / "system.soul").read_text(encoding="utf-8")
+CHAT_HISTORY          = (BASE_DIR / "agent" / "history.soul").read_text(encoding="utf-8").split("\n")
+CLASSIFIER_HISTORY    = (BASE_DIR / "agent" / "classifier" / "history.soul").read_text(encoding="utf-8").split("\n")
+TRANSLATOR_HISTORY    = (BASE_DIR / "agent" / "translator" / "history.soul").read_text(encoding="utf-8").split("\n")
+AGENT_MODEL           = "qwen2.5:7b"
 
-# Explicit host + httpx kwargs (timeout, headers, proxy, etc.)
-client = Client(
-    host="http://localhost:11434",
-    timeout=120.0,                       # seconds, or httpx.Timeout(...)
-    headers={"X-Trace-Id": "req-123"},   # forwarded to every request
+# Defining config data
+cls_config = task_classifier_model(model_name="qwen2.5:0.5b-instruct")
+trn_config = translator_model(model_name="qwen2.5:3b-instruct")
+agt_config = agent_model(model_name=AGENT_MODEL)
+client = Client(host="http://localhost:11434")
+
+# Agent
+agent_data = Agent_data(
+    Classifier_model=(cls_config.model_name, CLASSIFIER_SOUL, CLASSIFIER_HISTORY, cls_config.options, cls_config.keep_alive),
+    Translator_model=(trn_config.model_name, TRANSLATOR_SOUL, TRANSLATOR_HISTORY, trn_config.options, trn_config.keep_alive),
+    agent_model=(AGENT_MODEL, AGENT_SOUL, CHAT_HISTORY, agt_config.options, agt_config.keep_alive),
+    max_turns=10,
+    client=client,
 )
 
-async_client = AsyncClient(host="http://localhost:11434", timeout=120.0)
+agent = Agent(agent_data)
+
+def main():
+    print("Agent is ready.")
+    user_input = input("> ")
+    output = agent.run(user_input)
+
+    print(f"<<< {output}")
+    
+
+if __name__ == "__main__":
+    main()
