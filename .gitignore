@@ -1,3 +1,6 @@
 /agent/__pycache__
 /agent/classifier/__pycache__
 /agent/translator/__pycache__
+agent/classifier/history.soul
+agent/history.soul
+agent/translator/history.soul
