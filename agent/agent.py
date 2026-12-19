@@ -6,13 +6,15 @@ import json
 
 class Agent_data:
     def __init__(self, Classifier_model, Translator_model,
-                 Agent_model, max_turns, client, tool_list):
+                 Agent_model, max_turns, client, tool_list,
+                 machine_data):
         self.Classifier_model:tuple[str, str, list, dict, str|int] = Classifier_model
         self.Translator_model:tuple[str, str, list, dict, str|int] = Translator_model
         self.Agent_model:tuple[str, str, list, dict, str|int]      = Agent_model
         self.tool_list:tuple = tool_list
         self.max_turns:int = max_turns
         self.client:Client= client
+        self.machine_data = machine_data
 
 class Agent():
     def __init__(self, data:Agent_data):
@@ -25,6 +27,7 @@ class Agent():
         self.cls_hist = self._validate_history(list(data.Classifier_model[2]), data.Classifier_model[1])
         self.trn_hist = self._validate_history(list(data.Translator_model[2]), data.Translator_model[1])
         self.agn_hist = self._validate_history(list(data.Agent_model[2]), data.Agent_model[1])
+        self.agn_hist.append({"role": "system", "content": f"LATEST MACHINE DATA:\n{data.machine_data}"})
         self._tool_registry = {fn.__name__: fn for fn in data.tool_list}
 
     # Validating histories

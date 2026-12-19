@@ -14,6 +14,7 @@ init()
 (soul_validated, soul_details) = begin_agent.validate_soul_files()
 (hist_validated, hist_details) = begin_agent.validate_history_files()
 
+# Check for souls
 if not soul_validated:
     print(f"{Fore.RED} [-] {soul_details}")
     print(f"{Fore.YELLOW} [!] You can pull repo again to get the souls again.")
@@ -21,6 +22,11 @@ if not soul_validated:
 else: 
     print(f"{Fore.GREEN} [+] Souls are available.")
 
+# Create the machine.soul file
+begin_agent.add_machine_data()
+print(f"{Fore.GREEN} [+] Updated your machine data")
+
+# Check for history files
 if not hist_validated:  print(f"{Fore.RED} [-] {hist_details}")
 else:                   print(f"{Fore.GREEN} [+] {hist_details}")
 
@@ -34,6 +40,7 @@ AGENT_SOUL            = (BASE_DIR / "agent" / "system.soul").read_text(encoding=
 CHAT_HISTORY          = load_history(BASE_DIR / "agent" / "agent_history.hist")
 CLASSIFIER_HISTORY    = load_history(BASE_DIR / "agent" / "classifier" / "classifier_history.hist")
 TRANSLATOR_HISTORY    = load_history(BASE_DIR / "agent" / "translator" / "translator_history.hist")
+MACHINE_DATA          = (BASE_DIR / "agent" / "machine.soul").read_text(encoding="utf-8")
 AGENT_MODEL           = "qwen3.5:9b"
 TOOL_LIST             = (read_file, read_lines, search_file, file_info)
 
@@ -50,7 +57,8 @@ agent_data = Agent_data(
     Agent_model=(AGENT_MODEL, AGENT_SOUL, CHAT_HISTORY, agt_config.options, agt_config.keep_alive),
     max_turns=10,
     client=client,
-    tool_list=TOOL_LIST
+    tool_list=TOOL_LIST,
+    machine_data=MACHINE_DATA
 )
 
 agent = Agent(agent_data)
