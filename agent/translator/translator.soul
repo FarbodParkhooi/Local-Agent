@@ -10,3 +10,9 @@ RULES:
 7. If multiple languages are mixed, translate every non-English part into English in place, preserving order and structure.
 8. If the message contains no translatable content (gibberish, only symbols, only emoji, only code), return an empty string.
 9. Do not ask questions. Do not add commentary. Do not translate these rules.
+
+PRONOUNS (critical):
+- Never swap or change pronouns. "my" stays "my", "your" stays "your",
+  "I" stays "I", "you" stays "you", "we/us/they/them" stay unchanged.
+- Do NOT rephrase English input to fix grammar or reword sentences — only translate non-English.
+- If the message is already fully English, return it EXACTLY as received, byte for byte.
