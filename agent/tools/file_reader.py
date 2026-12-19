@@ -104,3 +104,33 @@ def search_file(file_address: str | Path, query: str, max_matches: int = 50, con
     if len(hits) > max_matches:
         out += f"\n\n... and {len(hits) - max_matches} more matches"
     return out
+
+def file_info(file_address: str | Path) -> str:
+    """Return metadata about a file: size, line count, and a preview of the beginning.
+
+    Use this before read_file on an unknown file to decide how to read it.
+
+    Args:
+        file_address: Path to the file.
+    """
+    try:
+        path = Path(file_address)
+        if not path.is_file():
+            return f"ERROR: not a file: {file_address}"
+        stat = path.stat()
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except FileNotFoundError:
+        return f"ERROR: file not found: {file_address}"
+    except Exception as exc:
+        return f"ERROR: {type(exc).__name__}: {exc}"
+
+    lines = text.splitlines()
+    preview_n = min(5, len(lines))
+    preview = "\n".join(f"  {i + 1}: {lines[i][:150]}" for i in range(preview_n))
+
+    return (
+        f"path: {path}\n"
+        f"size: {stat.st_size} bytes\n"
+        f"lines: {len(lines)}\n"
+        f"first {preview_n} lines:\n{preview}"
+    )
