@@ -8,7 +8,7 @@ from utilites import begin_agent
 from colorama import init, Fore
 from ollama import Client
 from pathlib import Path
-import json
+import json, sys
 init()
 
 (soul_validated, soul_details) = begin_agent.validate_soul_files()
@@ -17,7 +17,7 @@ init()
 if not soul_validated:
     print(f"{Fore.RED} [-] {soul_details}")
     print(f"{Fore.YELLOW} [!] You can pull repo again to get the souls again.")
-    quit()
+    sys.exit(1)
 else: 
     print(f"{Fore.GREEN} [+] Souls are available.")
 
@@ -56,10 +56,19 @@ agent_data = Agent_data(
 agent = Agent(agent_data)
 
 def main():
-    print(f"{Fore.GREEN} [+] AGENT STARTED {Fore.RESET}")
+    print(f"{Fore.GREEN} [+] AGENT STARTED")
+    print(f"{Fore.YELLOW} [!] You can use /quit or /exit for quiting and saving your history")
+    print(f"{Fore.YELLOW} [!] You can use /think to force the model to think deeper{Fore.RESET}")
     while True:
         try:
             user_input = input("> ")
+
+            if any(hit in user_input for hit in ("/quit", "/exit")):
+                agent.save_history("classifier", BASE_DIR / "agent" / "classifier" / "classifier_history.hist")
+                agent.save_history("translator", BASE_DIR / "agent" / "translator" / "translator_history.hist")
+                agent.save_history("agent",      BASE_DIR / "agent" / "agent_history.hist")
+                break
+
             output = agent.run(user_input)
 
             print(f"< {output}")
