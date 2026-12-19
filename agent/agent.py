@@ -32,13 +32,20 @@ class Agent():
         return history
 
     def save_history(self, model:Literal["classifier", "translator", "agent"], history_file_addr:str|Path) -> bool:
-        if model == "classifier":    history = "\n".join(self.cls_hist)
-        elif model == "translator":  history = "\n".join(self.trn_hist)
-        elif model == "agent":       history = "\n".join(self.agn_hist)
-        lines = [json.dumps(m, ensure_ascii=False)
-             for m in history if m.get("role") != "system"]
+            if model == "classifier":    history = self.cls_hist
+            elif model == "translator":  history = self.trn_hist
+            elif model == "agent":       history = self.agn_hist
+            else:                        raise ValueError(f"unknown model: {model}")
 
-        Path(history_file_addr).write_text("\n".join(lines) + "\n", encoding="utf-8")
+            lines = [
+                json.dumps(m, ensure_ascii=False)
+                for m in history
+                if m.get("role") != "system"
+            ]
+
+            path = Path(history_file_addr)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     def _classify(self, text: str) -> Classification:
         self.cls_hist.append({"role": "user", "content": text})
