@@ -2,9 +2,10 @@ from dataclasses import dataclass, field
 from pydantic import BaseModel, Field
 from typing import Literal
 
-class CreativityLevel(BaseModel):
-    level: Literal["factual", "precise", "balanced", "creative", "experimental"]
+class Classification(BaseModel):
     reason: str = Field(max_length=200) 
+    mode: Literal["normal", "thinking"]
+    level: Literal["factual", "precise", "balanced", "creative", "experimental"]
 
 LEVEL_TO_TEMP: dict[str, float] = {
     "factual":      0.0,   # math, code, extraction, translation, facts
@@ -15,12 +16,14 @@ LEVEL_TO_TEMP: dict[str, float] = {
 }
 
 @dataclass(frozen=True)
-class temperature_classifier_model:
+class task_classifier_model:
     """
-            - classifies the needed 'temperature' for the main model for each response
+            - This is a task classifier
+            - Classifies the MODE
+            - Classifies the CREATIVITY LEVEL
             - Always used
     """
-    model_name:str   # use a super small model
+    model_name:str   # use a super small model, e.g. qwen2.5:0.5b-instruct
     options:dict = field(default_factory=lambda: {
         "temperature" : 0.0,     "top_p" : 0.9,
         "top_k" : 20,   "repeat_penalty" : 1.0,
@@ -30,6 +33,6 @@ class temperature_classifier_model:
     })
     keep_alive:str|int = -1  # Always on 
     response_format: dict = field(
-        default_factory=CreativityLevel.model_json_schema,
+        default_factory=Classification.model_json_schema,
         repr=False,
     )
