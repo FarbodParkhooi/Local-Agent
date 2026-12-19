@@ -71,7 +71,7 @@ def main():
         try:
             user_input = input("> ")
 
-            if any(hit in user_input for hit in ("/quit", "/exit")):
+            if user_input.strip().lower() in ("/quit", "/exit"):
                 agent.save_history("classifier", BASE_DIR / "agent" / "classifier" / "classifier_history.hist")
                 agent.save_history("translator", BASE_DIR / "agent" / "translator" / "translator_history.hist")
                 agent.save_history("agent",      BASE_DIR / "agent" / "agent_history.hist")

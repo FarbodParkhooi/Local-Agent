@@ -41,15 +41,8 @@ def validate_soul_files() -> tuple[bool, str]:
     else:           return (False, "Some souls were missing. You can't run agent without them")
 
 def add_machine_data() -> None:
-    """Collect a rich, privacy-safe snapshot of the user's machine and environment.
-
-    Includes OS, hardware (CPU/RAM/GPU), disks, network, Python environment,
-    installed packages, Git status, Ollama server status + models, a shallow
-    directory tree, and redacted environment variables.
-
-    Args:
-        focus_path: Directory to inspect instead of the current working directory.
-    """
+    """Collect a rich, privacy-safe snapshot of the user's machine and write it
+    to agent/machine.soul. Called once at startup."""
     MAX_CHARS = 6000
     out = []
 
