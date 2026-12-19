@@ -73,9 +73,12 @@ class Agent():
     def _translate(self, text:str) -> str:
         if not text or not text.strip():
             return ""
-        self.trn_hist.append({"role": "user", "content": text})
+        messages = [
+            {"role": "system", "content": self.Translator_model[1]},
+            {"role": "user", "content": text},
+        ]
         trn_model = self.client.chat(
-            messages=self.trn_hist,
+            messages=messages,
             model=self.Translator_model[0],
             options=self.Translator_model[3],
             keep_alive=self.Translator_model[4],
