@@ -80,7 +80,7 @@ class Agent():
     def run(self, user_input:str) -> str:
         # 1. Classify
         if "/think" in user_input:
-            user_input = user_input.replace("/think")
+            user_input = user_input.replace("/think", "").strip()
             classification = self._classify(user_input)
             use_thinking = True
         else:
