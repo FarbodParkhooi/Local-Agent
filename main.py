@@ -21,7 +21,7 @@ AGENT_MODEL           = "qwen3.5:9b"
 
 # Defining config data
 cls_config = task_classifier_model(model_name="qwen2.5:0.5b-instruct") # qwen2.5:1.5b-instruct
-trn_config = translator_model(model_name="qwen2.5:7bb-instruct")
+trn_config = translator_model(model_name="qwen2.5:7b-instruct")
 agt_config = agent_model(model_name=AGENT_MODEL)
 client = Client(host="http://localhost:11434")
 
