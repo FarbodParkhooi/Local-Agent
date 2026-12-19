@@ -66,3 +66,41 @@ def read_lines(file_address: str | Path, start_line: int = 1, end_line: int = 20
 
     chunk = lines[start:end]
     return f"[lines {start + 1}-{end} of {total}]\n" + "\n".join(chunk)
+
+def search_file(file_address: str | Path, query: str, max_matches: int = 50, context_lines: int = 0) -> str:
+    """Search a file for a substring (case-insensitive), returning line numbers.
+
+    Use this to find specific content in a large file without reading all of it.
+
+    Args:
+        file_address: Path to the file.
+        query: Substring to search for (case-insensitive).
+        max_matches: Maximum matches to return (default 50).
+        context_lines: Extra lines to show before and after each match.
+    """
+    try:
+        lines = Path(file_address).read_text(encoding="utf-8", errors="replace").splitlines()
+    except FileNotFoundError:
+        return f"ERROR: file not found: {file_address}"
+    except Exception as exc:
+        return f"ERROR: {type(exc).__name__}: {exc}"
+
+    q = query.lower()
+    hits = [i for i, line in enumerate(lines) if q in line.lower()]
+    if not hits:
+        return f"no matches for {query!r} in {len(lines)} lines"
+
+    out_parts = []
+    for i in hits[:max_matches]:
+        lo = max(0, i - context_lines)
+        hi = min(len(lines), i + context_lines + 1)
+        for j in range(lo, hi):
+            marker = "→" if j == i else " "
+            out_parts.append(f"{marker} {j + 1}: {lines[j][:300]}")
+        if context_lines:
+            out_parts.append("")
+
+    out = "\n".join(out_parts).rstrip()
+    if len(hits) > max_matches:
+        out += f"\n\n... and {len(hits) - max_matches} more matches"
+    return out
