@@ -5,7 +5,7 @@ from typing import Literal
 class Classification(BaseModel):
     mode: Literal["normal", "thinking"]
     level: Literal["factual", "precise", "balanced", "creative", "experimental"]
-    reason: str = Field(max_length=200) 
+    reason: str = Field(max_length=120) 
 
 LEVEL_TO_TEMP: dict[str, float] = {
     "factual":      0.0,   # math, code, extraction, translation, facts
@@ -28,7 +28,7 @@ class task_classifier_model:
         "temperature" : 0.0,     "top_p" : 0.9,
         "top_k" : 20,   "repeat_penalty" : 1.0,
         "repeat_last_n" : 64, "num_ctx" : 1024,
-        "num_predict" : 64,      "seed": 100,
+        "num_predict" : 128,      "seed": 100,
         "num_keep" : 0,         "num_gpu" : -1,
     })
     keep_alive:str|int = -1  # Always on 
