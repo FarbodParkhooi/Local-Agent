@@ -40,3 +40,29 @@ def read_file(file_address: str | Path, max_chars: int = DEFAULT_MAX_CHARS) -> s
         + f"to find content, or read_lines({file_address!r}, start_line, end_line) "
         + f"to page through.]"
     )
+
+def read_lines(file_address: str | Path, start_line: int = 1, end_line: int = 200,) -> str:
+    """Read a specific range of lines from a text file.
+
+    Use this to page through a file after read_file reports a truncation.
+
+    Args:
+        file_address: Path to the file.
+        start_line: First line to read (1-indexed, inclusive).
+        end_line: Last line to read (1-indexed, inclusive).
+    """
+    try:
+        lines = Path(file_address).read_text(encoding="utf-8", errors="replace").splitlines()
+    except FileNotFoundError:
+        return f"ERROR: file not found: {file_address}"
+    except Exception as exc:
+        return f"ERROR: {type(exc).__name__}: {exc}"
+
+    total = len(lines)
+    start = max(1, int(start_line)) - 1
+    end = min(total, int(end_line))
+    if start >= total:
+        return f"ERROR: start_line {start_line} is past end of file ({total} lines)"
+
+    chunk = lines[start:end]
+    return f"[lines {start + 1}-{end} of {total}]\n" + "\n".join(chunk)
