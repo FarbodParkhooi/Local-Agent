@@ -221,4 +221,4 @@ def add_machine_data() -> None:
     if len(result) > MAX_CHARS:
         result = result[:MAX_CHARS] + "\n\n[TRUNCATED — output exceeded 6000 chars]"
 
-    Path(BASE_DIR / "agent" / "machine.soul").write_text(result)
+    Path(BASE_DIR / "agent" / "machine.soul").write_text(result, encoding="utf-8")
