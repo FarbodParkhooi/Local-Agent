@@ -3,9 +3,9 @@ from pydantic import BaseModel, Field
 from typing import Literal
 
 class Classification(BaseModel):
-    reason: str = Field(max_length=200) 
     mode: Literal["normal", "thinking"]
     level: Literal["factual", "precise", "balanced", "creative", "experimental"]
+    reason: str = Field(max_length=200) 
 
 LEVEL_TO_TEMP: dict[str, float] = {
     "factual":      0.0,   # math, code, extraction, translation, facts
