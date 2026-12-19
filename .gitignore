@@ -4,3 +4,4 @@
 agent/classifier/history.soul
 agent/history.soul
 agent/translator/history.soul
+*.hist

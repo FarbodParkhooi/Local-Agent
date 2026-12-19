@@ -14,9 +14,9 @@ BASE_DIR              = Path(__file__).resolve().parent
 CLASSIFIER_SOUL       = (BASE_DIR / "agent" / "classifier" / "classifier.soul").read_text(encoding="utf-8")
 TRANSLATOR_SOUL       = (BASE_DIR / "agent" / "translator" / "translator.soul").read_text(encoding="utf-8")
 AGENT_SOUL            = (BASE_DIR / "agent" / "system.soul").read_text(encoding="utf-8")
-CHAT_HISTORY          = load_history(BASE_DIR / "agent" / "history.soul")
-CLASSIFIER_HISTORY    = load_history(BASE_DIR / "agent" / "classifier" / "history.soul")
-TRANSLATOR_HISTORY    = load_history(BASE_DIR / "agent" / "translator" / "history.soul")
+CHAT_HISTORY          = load_history(BASE_DIR / "agent" / "agent_history.hist")
+CLASSIFIER_HISTORY    = load_history(BASE_DIR / "agent" / "classifier" / "classifier_history.hist")
+TRANSLATOR_HISTORY    = load_history(BASE_DIR / "agent" / "translator" / "translator_history.hist")
 AGENT_MODEL           = "qwen3.5:9b"
 
 # Defining config data
