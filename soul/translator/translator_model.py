@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 
 @dataclass(frozen=True)
-class translator_model():
+class translator_model:
     """
             Stateless translator: any language → clear English.
             Used only when the user selects Thinking mode.
