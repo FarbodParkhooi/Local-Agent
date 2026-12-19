@@ -6,3 +6,4 @@ agent/history.soul
 agent/translator/history.soul
 *.hist
 /agent/tools/__pycache__
+/utilites/__pycache__
