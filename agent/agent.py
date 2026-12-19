@@ -1,5 +1,8 @@
 from agent.classifier.classifier_model import Classification, LEVEL_TO_TEMP
+from typing import Literal
 from ollama import Client
+from pathlib import Path
+import json
 
 class Agent_data:
     def __init__(self, Classifier_model, Translator_model,
@@ -27,7 +30,16 @@ class Agent():
         if not any(m.get("role") == "system" for m in history):
             history.insert(0, {"role": "system", "content": system_prompt})
         return history
-    
+
+    def save_history(self, model:Literal["classifier", "translator", "agent"], history_file_addr:str|Path) -> bool:
+        if model == "classifier":    history = "\n".join(self.cls_hist)
+        elif model == "translator":  history = "\n".join(self.trn_hist)
+        elif model == "agent":       history = "\n".join(self.agn_hist)
+        lines = [json.dumps(m, ensure_ascii=False)
+             for m in history if m.get("role") != "system"]
+
+        Path(history_file_addr).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
     def _classify(self, text: str) -> Classification:
         self.cls_hist.append({"role": "user", "content": text})
         cls_model = self.client.chat(

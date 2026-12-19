@@ -20,7 +20,7 @@ TRANSLATOR_HISTORY    = load_history(BASE_DIR / "agent" / "translator" / "histor
 AGENT_MODEL           = "qwen3.5:9b"
 
 # Defining config data
-cls_config = task_classifier_model(model_name="qwen2.5:0.5b-instruct")
+cls_config = task_classifier_model(model_name="qwen2.5:0.5b-instruct") # qwen2.5:1.5b-instruct
 trn_config = translator_model(model_name="qwen2.5:3b-instruct")
 agt_config = agent_model(model_name=AGENT_MODEL)
 client = Client(host="http://localhost:11434")
@@ -37,13 +37,19 @@ agent_data = Agent_data(
 agent = Agent(agent_data)
 
 def main():
-    print("Agent is ready.")
+    print("[AGENT STARTED]")
     while True:
-        user_input = input("> ")
-        output = agent.run(user_input)
+        try:
+            user_input = input("> ")
+            output = agent.run(user_input)
 
-        print(f"< {output}")
-    
+            print(f"< {output}")
+
+        except KeyboardInterrupt:
+            agent.save_history("classifier", BASE_DIR / "agent" / "classifier" / "history.soul")
+            agent.save_history("translator", BASE_DIR / "agent" / "translator" / "history.soul")
+            agent.save_history("agent",      BASE_DIR / "agent" / "history.soul")
+            break
 
 if __name__ == "__main__":
     main()
