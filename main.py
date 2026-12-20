@@ -42,7 +42,7 @@ CLASSIFIER_HISTORY    = load_history(BASE_DIR / "agent" / "classifier" / "classi
 TRANSLATOR_HISTORY    = load_history(BASE_DIR / "agent" / "translator" / "translator_history.hist")
 MACHINE_DATA          = (BASE_DIR / "agent" / "machine.soul").read_text(encoding="utf-8")
 AGENT_MODEL           = "qwen3.5:9b"
-TOOL_LIST             = (read_file, read_lines, search_file, file_info, list_dir)
+TOOL_LIST             = (read_file, read_lines, search_file, file_info, list_dir, read_pdf, search_dir)
 
 # Defining config data
 cls_config = task_classifier_model(model_name="qwen2.5:0.5b-instruct") # qwen2.5:1.5b-instruct

@@ -65,9 +65,12 @@ class Agent():
             path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     def _classify(self, text: str) -> Classification:
-        self.cls_hist.append({"role": "user", "content": text})
+        messages = [
+            {"role": "system", "content": self.Classifier_model[1]},
+            {"role": "user", "content": text},
+        ]
         cls_model = self.client.chat(
-            messages=self.cls_hist,
+            messages=messages,
             model=self.Classifier_model[0],
             options=self.Classifier_model[3],
             keep_alive=self.Classifier_model[4],
@@ -75,17 +78,13 @@ class Agent():
         )
         raw = cls_model.message.content or ""
         try:
-            output = Classification.model_validate_json(raw)
-            self.cls_hist.append({"role": "assistant", "content": raw})
-            return output
+            return Classification.model_validate_json(raw)
         except Exception:
-            fallback = Classification(
+            return Classification(
                 reason="fallback: classifier output invalid",
                 mode="normal",
                 level="balanced",
             )
-            self.cls_hist.append({"role": "assistant", "content": fallback.model_dump_json()})
-            return fallback
 
     def _translate(self, text:str) -> str:
         if not text or not text.strip():
@@ -156,10 +155,7 @@ class Agent():
                     except Exception as exc:
                         result = f"ERROR: {type(exc).__name__}: {exc}"
 
-                self.agn_hist.append({
-                    "role": "tool",
-                    "tool_name": name,
-                    "content": str(result),
-                })
+                self.agn_hist.append({"role": "tool", "tool_name": name, "content": str(result),})
+                self.agn_hist.append({"role": "user", "content": text})
                 
         return "[agent] hit max_turns without a final answer"
