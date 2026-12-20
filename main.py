@@ -4,7 +4,7 @@ from agent.translator.translator_model import translator_model
 from agent.agent import Agent, Agent_data
 from agent.main_model import agent_model
 from agent.tools.file_reader import *
-from utilites import begin_agent
+from utilities import begin_agent
 from colorama import init, Fore
 from ollama import Client
 from pathlib import Path
@@ -42,7 +42,7 @@ CLASSIFIER_HISTORY    = load_history(BASE_DIR / "agent" / "classifier" / "classi
 TRANSLATOR_HISTORY    = load_history(BASE_DIR / "agent" / "translator" / "translator_history.hist")
 MACHINE_DATA          = (BASE_DIR / "agent" / "machine.soul").read_text(encoding="utf-8")
 AGENT_MODEL           = "qwen3.5:9b"
-TOOL_LIST             = (read_file, read_lines, search_file, file_info)
+TOOL_LIST             = (read_file, read_lines, search_file, file_info, list_dir)
 
 # Defining config data
 cls_config = task_classifier_model(model_name="qwen2.5:0.5b-instruct") # qwen2.5:1.5b-instruct

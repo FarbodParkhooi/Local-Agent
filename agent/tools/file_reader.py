@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 
 DEFAULT_MAX_CHARS = 8000
 
@@ -134,3 +135,20 @@ def file_info(file_address: str | Path) -> str:
         f"lines: {len(lines)}\n"
         f"first {preview_n} lines:\n{preview}"
     )
+
+def list_dir(dir_address: str|Path) -> list|str:
+    """Returns a list from every filename in a directory
+
+    Use this to search in a directory for a file if you were not sure about the filename.
+    
+    Args:
+        dir_address: Path to the directory, do not insert file name, just directory path
+    """
+    try:
+        path = Path(dir_address)
+        if path.is_dir():
+            return os.listdir(dir_address)    
+        else: 
+            return "Path was not a directory"
+    except Exception as exc:
+        return f"Unknown error: {exc}"
