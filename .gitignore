@@ -11,3 +11,4 @@ agent/machine.soul
 utilities/__pycache__/begin_agent.cpython-311.pyc
 /agent/summarizer/__pycache__
 /agent/summarizer/summarizer_history
+/utilities/__pycache__

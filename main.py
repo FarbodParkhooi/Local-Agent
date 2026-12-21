@@ -5,6 +5,7 @@ from agent.agent import Agent, Agent_data
 from agent.main_model import agent_model
 from agent.tools.file_reader import *
 from agent.tools.file_writer import *
+from utilities.spinner import Spinner
 from utilities import begin_agent
 from colorama import init, Fore
 from datetime import datetime
@@ -93,6 +94,7 @@ def main():
     print(f"{Fore.GREEN} [+] AGENT STARTED")
     print(f"{Fore.YELLOW} [!] You can use /quit or /exit for quiting and saving your history")
     print(f"{Fore.YELLOW} [!] You can use /think to force the model to think deeper{Fore.RESET}")
+
     while True:
         try:
             user_input = input("> ")
@@ -101,9 +103,31 @@ def main():
                 _quit()
                 break
 
-            output = agent.run(user_input)
+            spinner = Spinner()
+            printed = [False]
 
-            print(f"{Fore.BLUE}< {output} {Fore.RESET}")
+            def on_chunk(text: str):
+                if not printed[0]:
+                    spinner.stop()
+                    print(f"{Fore.BLUE}< ", end="", flush=True)
+                    printed[0] = True
+                print(text, end="", flush=True)
+
+            def on_status(msg: str):
+                spinner.update(msg)
+
+            spinner.start("thinking")
+            try:
+                result = agent.run(user_input, on_chunk=on_chunk, on_status=on_status)
+            finally:
+                spinner.stop()
+
+            if printed[0]:
+                print(f"{Fore.RESET}")                              # end line + clear color
+            elif result:
+                print(f"{Fore.BLUE}< {result}{Fore.RESET}")         # non-streamed path
+            else:
+                print(f"{Fore.RED}< [empty response]{Fore.RESET}")
 
         except KeyboardInterrupt:
             _quit()

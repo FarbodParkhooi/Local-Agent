@@ -184,17 +184,23 @@ class Agent():
         path.write_text(summary.model_dump_json(indent=2), encoding="utf-8")
         return path
 
-    def run(self, user_input: str) -> str:
+    def run(self, user_input: str, on_chunk=None, on_status=None) -> str:
         if "/think" in user_input:
             user_input = user_input.replace("/think", "").strip()
+            if on_status:
+                on_status("classifying")
             classification = self._classify(user_input)
             use_thinking = True
         else:
+            if on_status:
+                on_status("classifying")
             classification = self._classify(user_input)
             use_thinking = classification.mode == "thinking"
 
         text = user_input
         if use_thinking and not self._looks_english(text):
+            if on_status:
+                on_status("translating")
             text = self._translate(user_input)
 
         temperature = LEVEL_TO_TEMP[classification.level]
@@ -202,30 +208,74 @@ class Agent():
         self.agn_hist.append({"role": "user", "content": text})
 
         for _ in range(self.max_turns):
-            agn_model = self.client.chat(
-                messages=self.agn_hist,
-                model=self.Agent_model[0],
-                options=agent_options,
-                keep_alive=self.Agent_model[4],
-                think=use_thinking,
-                tools=self.tool_list,
-            )
+            if on_status:
+                on_status("thinking")
 
-            msg = agn_model.message
+            accumulated_content = ""
+            accumulated_thinking = ""
+            accumulated_tool_calls = []
 
-            # fallback: if the model put its answer only in thinking, promote it to content
-            if not (msg.content or "").strip() and msg.thinking:
-                msg.content = msg.thinking.strip()
-                msg.thinking = None
+            if on_chunk is not None:
+                stream = self.client.chat(
+                    messages=self.agn_hist,
+                    model=self.Agent_model[0],
+                    options=agent_options,
+                    keep_alive=self.Agent_model[4],
+                    think=use_thinking,
+                    tools=self.tool_list,
+                    stream=True,
+                )
+                for chunk in stream:
+                    if chunk.message.thinking:
+                        accumulated_thinking += chunk.message.thinking
+                    if chunk.message.content:
+                        accumulated_content += chunk.message.content
+                        on_chunk(chunk.message.content)
+                    if chunk.message.tool_calls:
+                        accumulated_tool_calls.extend(chunk.message.tool_calls)
+            else:
+                agn_model = self.client.chat(
+                    messages=self.agn_hist,
+                    model=self.Agent_model[0],
+                    options=agent_options,
+                    keep_alive=self.Agent_model[4],
+                    think=use_thinking,
+                    tools=self.tool_list,
+                )
+                msg = agn_model.message
+                accumulated_content = msg.content or ""
+                accumulated_thinking = msg.thinking or ""
+                accumulated_tool_calls = list(msg.tool_calls or [])
 
-            output = msg.model_dump()
-            self.agn_hist.append(output)
+            # Fallback: model put its answer only in thinking → promote
+            if (not accumulated_content.strip()
+                    and accumulated_thinking.strip()
+                    and not accumulated_tool_calls):
+                accumulated_content = accumulated_thinking.strip()
+                if on_chunk is not None:
+                    on_chunk(accumulated_content)
+                accumulated_thinking = ""
 
-            if not msg.tool_calls:
-                return agn_model.message.content
+            # Build history entry
+            if accumulated_content or accumulated_thinking or accumulated_tool_calls:
+                msg_dict = {"role": "assistant", "content": accumulated_content}
+                if accumulated_thinking:
+                    msg_dict["thinking"] = accumulated_thinking
+                if accumulated_tool_calls:
+                    msg_dict["tool_calls"] = [
+                        c.model_dump() if hasattr(c, "model_dump") else c
+                        for c in accumulated_tool_calls
+                    ]
+                self.agn_hist.append(msg_dict)
 
-            for call in msg.tool_calls:
+            if not accumulated_tool_calls:
+                return accumulated_content
+
+            for call in accumulated_tool_calls:
                 name = call.function.name
+                if on_status:
+                    on_status(name)     # e.g. "search_dir" → 🔧 search_dir... 0.4s
+
                 args = call.function.arguments or {}
                 if isinstance(args, str):
                     args = json.loads(args)
