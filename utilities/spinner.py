@@ -6,13 +6,13 @@ from colorama import Fore
 
 class Spinner:
     """Animated spinner for the terminal. Runs on a daemon thread,
-    overwrites the current line with \r, clears itself on stop."""
+    overwrites the current line with \r + EL, clears itself on stop."""
 
     FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
     EMOJI = {}
-    DEFAULT_EMOJI = "" 
+    DEFAULT_EMOJI = ""
     INTERVAL = 0.08
-    CLEAR_WIDTH = 100      # generous — enough for any status line
+    EL = "\x1b[K"        # erase from cursor to end of line
 
     def __init__(self):
         self._running = False
@@ -32,7 +32,6 @@ class Spinner:
             self._thread.start()
 
     def update(self, message: str):
-        """Change the message. If not running, (re)starts the spinner."""
         with self._lock:
             self._message = message
             self._start = time.time()
@@ -56,7 +55,7 @@ class Spinner:
         while True:
             with self._lock:
                 if not self._running:
-                    sys.stdout.write("\r" + " " * self.CLEAR_WIDTH + "\r")
+                    sys.stdout.write(f"\r{self.EL}")
                     sys.stdout.flush()
                     return
                 msg = self._message
@@ -65,7 +64,7 @@ class Spinner:
             frame = self.FRAMES[i % len(self.FRAMES)]
             emoji = self.EMOJI.get(msg, self.DEFAULT_EMOJI)
             text = f"{frame} {emoji} {msg}... {elapsed:.1f}s"
-            sys.stdout.write(f"\r{Fore.YELLOW}{text}{Fore.RESET}")
+            sys.stdout.write(f"\r{Fore.YELLOW}{text}{Fore.RESET}{self.EL}")
             sys.stdout.flush()
             time.sleep(self.INTERVAL)
             i += 1
