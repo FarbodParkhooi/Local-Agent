@@ -33,7 +33,10 @@ class Agent():
         self.client = data.client
         self.summarizer_soul = data.summarizer_soul
         self.summarizer_history_dir = data.summarizer_history_dir
-        self.agn_hist = []
+        self.agn_hist = self._validate_history(
+            list(data.Agent_model[2]),
+            data.Agent_model[1]
+        )
 
     @staticmethod
     def _validate_history(history: list, system_prompt: str) -> list:
@@ -196,8 +199,13 @@ class Agent():
         agent_options = {**self.Agent_model[3], "temperature": temperature}
         self.agn_hist.append({"role": "user", "content": text})
 
-        TURN_TOOL_BUDGET = 8000       # total tool-result chars per user turn
+        TURN_TOOL_BUDGET = 8000
         turn_tool_chars = 0
+
+        # Generation management
+        MAX_CONTINUATIONS = 2
+        continuation_count = 0
+        response_parts = []
 
         for _ in range(self.max_turns):
             if on_status:
@@ -206,6 +214,7 @@ class Agent():
             accumulated_content = ""
             accumulated_thinking = ""
             accumulated_tool_calls = []
+            done_reason = None
 
             if on_chunk is not None:
                 stream = self.client.chat(
@@ -220,11 +229,28 @@ class Agent():
                 for chunk in stream:
                     if chunk.message.thinking:
                         accumulated_thinking += chunk.message.thinking
+
                     if chunk.message.content:
                         accumulated_content += chunk.message.content
                         on_chunk(chunk.message.content)
+
                     if chunk.message.tool_calls:
                         accumulated_tool_calls.extend(chunk.message.tool_calls)
+
+                    if chunk.done:
+                        done_reason = chunk.done_reason
+
+                        print(
+                            f"\n[DEBUG] Prompt tokens: {chunk.prompt_eval_count}"
+                        )
+
+                        print(
+                            f"[DEBUG] Generated tokens: {chunk.eval_count}"
+                        )
+
+                        print(
+                            f"[DEBUG] Finish reason: {done_reason}"
+                        )
             else:
                 agn_model = self.client.chat(
                     messages=self.agn_hist,
@@ -235,6 +261,7 @@ class Agent():
                     tools=self.tool_list,
                 )
                 msg = agn_model.message
+                done_reason = agn_model.done_reason
                 accumulated_content = msg.content or ""
                 accumulated_thinking = msg.thinking or ""
                 accumulated_tool_calls = list(msg.tool_calls or [])
@@ -260,8 +287,39 @@ class Agent():
                     ]
                 self.agn_hist.append(msg_dict)
 
+            # Collect generated response
+            if accumulated_content:
+                response_parts.append(accumulated_content)
+
+            # Check if generation stopped because of token limit
             if not accumulated_tool_calls:
-                return accumulated_content
+
+                if done_reason == "length":
+
+                    if continuation_count < MAX_CONTINUATIONS:
+
+                        continuation_count += 1
+
+                        if on_status:
+                            on_status(
+                                f"continuing response ({continuation_count}/{MAX_CONTINUATIONS})"
+                            )
+
+                        self.agn_hist.append({
+                            "role": "user",
+                            "content": (
+                                "Your previous response was interrupted because "
+                                "the generation limit was reached. Continue exactly "
+                                "where you stopped. Do not repeat previous content. "
+                                "Complete the unfinished task."
+                            )
+                        })
+
+                        continue
+
+                    return "".join(response_parts)
+
+                return "".join(response_parts)
 
             for call in accumulated_tool_calls:
                 name = call.function.name
