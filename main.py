@@ -7,13 +7,14 @@ from agent.tools.file_reader import *
 from agent.tools.file_writer import *
 from utilities import begin_agent
 from colorama import init, Fore
+from datetime import datetime
 from ollama import Client
 from pathlib import Path
 import json, sys
 init()
 
 (soul_validated, soul_details) = begin_agent.validate_soul_files()
-(hist_validated, hist_details) = begin_agent.validate_history_files()
+(hist_validated, hist_details) = begin_agent.validate_directories()
 
 # Check for souls
 if not soul_validated:
@@ -23,27 +24,39 @@ if not soul_validated:
 else: 
     print(f"{Fore.GREEN} [+] Souls are available.")
 
+# Check for history files
+if not hist_validated:   print(f"{Fore.RED} [-] {hist_details}")
+else:                    print(f"{Fore.GREEN} [+] {hist_details}")
+
 # Create the machine.soul file
 begin_agent.add_machine_data()
 print(f"{Fore.GREEN} [+] Updated your machine data")
 
-# Check for history files
-if not hist_validated:  print(f"{Fore.RED} [-] {hist_details}")
-else:                   print(f"{Fore.GREEN} [+] {hist_details}")
-
 # Default values
 def load_history(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+def load_last_sessions(n: int = 3) -> list[dict]:
+    if not SUMMARIZER_HISTORY.is_dir():
+        return []
+    files = sorted(SUMMARIZER_HISTORY.glob("*.json"))[-n:]
+    out = []
+    for f in files:
+        try:
+            out.append(json.loads(f.read_text(encoding="utf-8")))
+        except Exception:
+            pass
+    return out
 BASE_DIR              = Path(__file__).resolve().parent
 CLASSIFIER_SOUL       = (BASE_DIR / "agent" / "classifier" / "classifier.soul").read_text(encoding="utf-8")
 TRANSLATOR_SOUL       = (BASE_DIR / "agent" / "translator" / "translator.soul").read_text(encoding="utf-8")
+SUMMARIZER_SOUL       = (BASE_DIR / "agent" / "summarizer" / "summarizer.soul").read_text(encoding="utf-8")
 AGENT_SOUL            = (BASE_DIR / "agent" / "system.soul").read_text(encoding="utf-8")
-CHAT_HISTORY          = load_history(BASE_DIR / "agent" / "agent_history.hist")
-CLASSIFIER_HISTORY    = load_history(BASE_DIR / "agent" / "classifier" / "classifier_history.hist")
-TRANSLATOR_HISTORY    = load_history(BASE_DIR / "agent" / "translator" / "translator_history.hist")
+CHAT_HISTORY          = []
 MACHINE_DATA          = (BASE_DIR / "agent" / "machine.soul").read_text(encoding="utf-8")
 AGENT_MODEL           = "qwen3.5:9b"
 TOOL_LIST             = (read_file, read_lines, search_file, file_info, list_dir, read_pdf, search_dir, write_file)
+SUMMARIZER_HISTORY    = (BASE_DIR / "agent" / "summarizer" / "summarizer_history")
+LAST_SESSIONS_SUMMARY = load_last_sessions(3)
 
 # Defining config data
 cls_config = task_classifier_model(model_name="qwen2.5:0.5b-instruct") # qwen2.5:1.5b-instruct
@@ -53,16 +66,28 @@ client = Client(host="http://localhost:11434")
 
 # Agent
 agent_data = Agent_data(
-    Classifier_model=(cls_config.model_name, CLASSIFIER_SOUL, CLASSIFIER_HISTORY, cls_config.options, cls_config.keep_alive),
-    Translator_model=(trn_config.model_name, TRANSLATOR_SOUL, TRANSLATOR_HISTORY, trn_config.options, trn_config.keep_alive),
+    Classifier_model=(cls_config.model_name, CLASSIFIER_SOUL, cls_config.options, cls_config.keep_alive),
+    Translator_model=(trn_config.model_name, TRANSLATOR_SOUL, trn_config.options, trn_config.keep_alive),
     Agent_model=(AGENT_MODEL, AGENT_SOUL, CHAT_HISTORY, agt_config.options, agt_config.keep_alive),
     max_turns=10,
     client=client,
     tool_list=TOOL_LIST,
-    machine_data=MACHINE_DATA
+    machine_data=MACHINE_DATA,
+    summarizer_soul=SUMMARIZER_SOUL,
+    summarizer_history_dir=SUMMARIZER_HISTORY,
+    last_sessions_summary=LAST_SESSIONS_SUMMARY
 )
 
 agent = Agent(agent_data)
+
+def _quit():
+    try:
+        sid = datetime.now().strftime("%Y-%m-%dT%H-%M-%S")
+        agent.save_history("agent",      BASE_DIR / "agent" / "agent_history" / f"{sid}.hist")
+        agent.save_session_summary()
+        print(f"{Fore.GREEN} [+] Saved history.")
+    except Exception as exc:
+        print(f"{Fore.RED} [-] Couldnt save history: {exc}")
 
 def main():
     print(f"{Fore.GREEN} [+] AGENT STARTED")
@@ -73,9 +98,7 @@ def main():
             user_input = input("> ")
 
             if user_input.strip().lower() in ("/quit", "/exit"):
-                agent.save_history("classifier", BASE_DIR / "agent" / "classifier" / "classifier_history.hist")
-                agent.save_history("translator", BASE_DIR / "agent" / "translator" / "translator_history.hist")
-                agent.save_history("agent",      BASE_DIR / "agent" / "agent_history.hist")
+                _quit()
                 break
 
             output = agent.run(user_input)
@@ -83,10 +106,12 @@ def main():
             print(f"< {output}")
 
         except KeyboardInterrupt:
-            agent.save_history("classifier", BASE_DIR / "agent" / "classifier" / "classifier_history.hist")
-            agent.save_history("translator", BASE_DIR / "agent" / "translator" / "translator_history.hist")
-            agent.save_history("agent",      BASE_DIR / "agent" / "agent_history.hist")
+            _quit()
             break
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except ConnectionError:
+        print(f"{Fore.RED} [-] Ollama server is not running.")
+        sys.exit(1)

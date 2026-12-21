@@ -6,29 +6,23 @@ BASE_DIR              = Path(__file__).resolve().parent.parent
 CLASSIFIER_SOUL       = (BASE_DIR / "agent" / "classifier" / "classifier.soul")
 TRANSLATOR_SOUL       = (BASE_DIR / "agent" / "translator" / "translator.soul")
 AGENT_SOUL            = (BASE_DIR / "agent" / "system.soul")
-CHAT_HISTORY          = (BASE_DIR / "agent" / "agent_history.hist")
-CLASSIFIER_HISTORY    = (BASE_DIR / "agent" / "classifier" / "classifier_history.hist")
-TRANSLATOR_HISTORY    = (BASE_DIR / "agent" / "translator" / "translator_history.hist")
+SUMMARIZER_SOUL       = (BASE_DIR / "agent" / "summarizer" / "summarizer.soul")
+SUMMARIZER_HISTORY    = (BASE_DIR / "agent" / "summarizer" / "summarizer_history")
+AGENT_HISTORY         = (BASE_DIR / "agent" / "agent_history")
 
-def validate_history_files() -> tuple[bool, str]:
-    """
-        Checks if all history files are available. if not, resets them
-
-        returns a tuple (validated:bool, description:str)
-    """
-    validated = CLASSIFIER_HISTORY.is_file() and TRANSLATOR_HISTORY.is_file() and CHAT_HISTORY.is_file()
-    if validated:   return (True, "Every file existed.")
+def validate_directories() -> tuple[bool, str]:
+    validated = SUMMARIZER_HISTORY.exists() and SUMMARIZER_HISTORY.is_dir() and AGENT_HISTORY.exists() and AGENT_HISTORY.is_dir()
+    if validated:
+        return (True, "History exists.")
     else:
-        # First deleting all of history files if some of them are still not deleted
-        CLASSIFIER_HISTORY.unlink(True)
-        TRANSLATOR_HISTORY.unlink(True)
-        CHAT_HISTORY.unlink(True)
-        # Create blank history files
-        CLASSIFIER_HISTORY.write_text("")
-        TRANSLATOR_HISTORY.write_text("")
-        CHAT_HISTORY.write_text("")
-        
-        return (True, "Restarted history. Some files were missing")
+        try:    shutil.rmtree(SUMMARIZER_HISTORY)
+        except: pass
+        try:    shutil.rmtree(AGENT_HISTORY)
+        except: pass
+        os.makedirs(SUMMARIZER_HISTORY, exist_ok=True)
+        os.makedirs(AGENT_HISTORY, exist_ok=True)
+        return (False, "Some files were missing, restarted history.")
+
 
 def validate_soul_files() -> tuple[bool, str]:
     """
@@ -36,7 +30,7 @@ def validate_soul_files() -> tuple[bool, str]:
 
         returns a tuple (validated:bool, description:str)
     """
-    validated = CLASSIFIER_SOUL.is_file() and TRANSLATOR_SOUL.is_file() and AGENT_SOUL.is_file()
+    validated = CLASSIFIER_SOUL.is_file() and TRANSLATOR_SOUL.is_file() and AGENT_SOUL.is_file() and SUMMARIZER_SOUL.is_file()
     if validated:   return (True,  "Every file existed.")
     else:           return (False, "Some souls were missing. You can't run agent without them")
 

@@ -9,3 +9,4 @@ agent/translator/history.soul
 /utilites/__pycache__
 agent/machine.soul
 utilities/__pycache__/begin_agent.cpython-311.pyc
+/agent/summarizer/__pycache__

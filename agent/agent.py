@@ -1,43 +1,65 @@
 from agent.classifier.classifier_model import Classification, LEVEL_TO_TEMP
+from agent.summarizer.summarizer import SessionSummary
+from datetime import datetime
 from typing import Literal
 from ollama import Client
 from pathlib import Path
 import json
 
+
 class Agent_data:
     def __init__(self, Classifier_model, Translator_model,
                  Agent_model, max_turns, client, tool_list,
-                 machine_data):
-        self.Classifier_model:tuple[str, str, list, dict, str|int] = Classifier_model
-        self.Translator_model:tuple[str, str, list, dict, str|int] = Translator_model
-        self.Agent_model:tuple[str, str, list, dict, str|int]      = Agent_model
-        self.tool_list:tuple = tool_list
-        self.max_turns:int = max_turns
-        self.client:Client= client
+                 machine_data, summarizer_soul, summarizer_history_dir,
+                 last_sessions_summary):
+        self.Classifier_model: tuple[str, str, dict, str | int]      = Classifier_model
+        self.Translator_model: tuple[str, str, dict, str | int]      = Translator_model
+        self.Agent_model:      tuple[str, str, list, dict, str | int] = Agent_model
+        self.tool_list: tuple = tool_list
+        self.max_turns: int = max_turns
+        self.client: Client = client
         self.machine_data = machine_data
+        self.summarizer_soul = summarizer_soul
+        self.summarizer_history_dir = summarizer_history_dir
+        self.last_sessions_summary = last_sessions_summary
+
 
 class Agent():
-    def __init__(self, data:Agent_data):
+    def __init__(self, data: Agent_data):
+        self._tool_registry = {fn.__name__: fn for fn in data.tool_list}
         self.Classifier_model = data.Classifier_model
         self.Translator_model = data.Translator_model
         self.Agent_model = data.Agent_model
         self.max_turns = data.max_turns
         self.tool_list = data.tool_list
         self.client = data.client
-        self.cls_hist = self._validate_history(list(data.Classifier_model[2]), data.Classifier_model[1])
-        self.trn_hist = self._validate_history(list(data.Translator_model[2]), data.Translator_model[1])
-        self.agn_hist = self._validate_history(list(data.Agent_model[2]), data.Agent_model[1])
-        self.agn_hist.append({"role": "system", "content": f"LATEST MACHINE DATA:\n{data.machine_data}"})
-        self._tool_registry = {fn.__name__: fn for fn in data.tool_list}
+        self.summarizer_soul = data.summarizer_soul
+        self.summarizer_history_dir = data.summarizer_history_dir
+        self.last_sessions_summary = data.last_sessions_summary
 
-    # Validating histories
+        # only agent keeps a history now
+        self.agn_hist = self._validate_history(list(data.Agent_model[2]), data.Agent_model[1])
+        self.agn_hist.insert(1, {"role": "system", "content": f"LATEST MACHINE DATA:\n{data.machine_data}"})
+        n = len(data.last_sessions_summary)
+        for i, s in enumerate(data.last_sessions_summary, start=1):
+            summary_text = s.get("summary") or ""
+            if summary_text:
+                recency = i - n
+                self.agn_hist.insert(
+                    2 + i - 1,
+                    {
+                        "role": "system",
+                        "content": f"[PREVIOUS SESSION {recency}]: {summary_text}",
+                    },
+                )
+
     @staticmethod
     def _validate_history(history: list, system_prompt: str) -> list:
         if not any(m.get("role") == "system" for m in history):
             history.insert(0, {"role": "system", "content": system_prompt})
         return history
 
-    @staticmethod 
+    @staticmethod
     def _looks_english(text: str) -> bool:
         if not text:
             return False
@@ -48,21 +70,22 @@ class Agent():
         hits = sum(w in lowered for w in (" the ", " is ", " are ", " you ", " my ", " i ", " to ", " of ", " and ", " a "))
         return hits >= 2
 
-    def save_history(self, model:Literal["classifier", "translator", "agent"], history_file_addr:str|Path) -> None:
-            if model == "classifier":    history = self.cls_hist
-            elif model == "translator":  history = self.trn_hist
-            elif model == "agent":       history = self.agn_hist
-            else:                        raise ValueError(f"unknown model: {model}")
+    def save_history(self, model: Literal["agent"], history_file_addr: str | Path) -> None:
+        if model == "agent":
+            history = self.agn_hist
+        else:
+            raise ValueError(f"unknown model: {model}")
 
-            lines = [
-                json.dumps(m, ensure_ascii=False)
-                for m in history
-                if m.get("role") != "system"
-            ]
+        lines = []
+        for m in history:
+            if m.get("role") == "system":
+                continue
+            clean = {k: v for k, v in m.items() if k != "thinking" and v is not None}
+            lines.append(json.dumps(clean, ensure_ascii=False))
 
-            path = Path(history_file_addr)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        path = Path(history_file_addr)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     def _classify(self, text: str) -> Classification:
         messages = [
@@ -72,8 +95,8 @@ class Agent():
         cls_model = self.client.chat(
             messages=messages,
             model=self.Classifier_model[0],
-            options=self.Classifier_model[3],
-            keep_alive=self.Classifier_model[4],
+            options=self.Classifier_model[2],       # was [3] — options is now index 2
+            keep_alive=self.Classifier_model[3],    # was [4] — keep_alive is now index 3
             format=Classification.model_json_schema(),
         )
         raw = cls_model.message.content or ""
@@ -86,7 +109,7 @@ class Agent():
                 level="balanced",
             )
 
-    def _translate(self, text:str) -> str:
+    def _translate(self, text: str) -> str:
         if not text or not text.strip():
             return ""
         messages = [
@@ -96,15 +119,72 @@ class Agent():
         trn_model = self.client.chat(
             messages=messages,
             model=self.Translator_model[0],
-            options=self.Translator_model[3],
-            keep_alive=self.Translator_model[4],
+            options=self.Translator_model[2],       # was [3]
+            keep_alive=self.Translator_model[3],    # was [4]
         )
         output = (trn_model.message.content or "").strip()
-        self.trn_hist.append({"role": "assistant", "content": output})
-        return output
+        return output                               # no trn_hist append
 
-    def run(self, user_input:str) -> str:
-        # 1. Classify
+    def _summarize(self, turns: list[dict]) -> SessionSummary:
+        text = "\n\n".join(
+            f"{t['role'].upper()}: {t.get('content', '')}"
+            for t in turns
+            if t.get("content")
+        )
+        if not text.strip():
+            return SessionSummary(
+                summary="empty session",
+                files_touched=[], tools_used=[], unresolved=[], user_prefs=[],
+            )
+
+        try:
+            resp = self.client.chat(
+                model=self.Translator_model[0],
+                messages=[
+                    {"role": "system", "content": self.summarizer_soul},
+                    {"role": "user", "content": f"CONVERSATION:\n\n{text}"},
+                ],
+                format=SessionSummary.model_json_schema(),
+                options=self.Translator_model[2],       # was [3]
+                keep_alive=self.Translator_model[3],    # was [4]
+            )
+            return SessionSummary.model_validate_json(resp.message.content or "")
+        except Exception:
+            return SessionSummary(
+                summary="summary unavailable",
+                files_touched=[], tools_used=[], unresolved=[], user_prefs=[],
+            )
+
+    def save_session_summary(self) -> Path:
+        turns = []
+        for m in self.agn_hist:
+            role = m.get("role")
+            if role not in ("user", "assistant"):
+                continue
+            content = m.get("content") or ""
+            tc = m.get("tool_calls")
+            if tc:
+                names = []
+                for c in tc:
+                    fn = c.get("function") if isinstance(c, dict) else getattr(c, "function", None)
+                    if fn:
+                        name = fn.get("name") if isinstance(fn, dict) else getattr(fn, "name", None)
+                        if name:
+                            names.append(name)
+                if names:
+                    content = (content + f"\n[called tools: {', '.join(names)}]").strip()
+            if content:
+                turns.append({"role": role, "content": content})
+
+        summary = self._summarize(turns)
+
+        self.summarizer_history_dir.mkdir(parents=True, exist_ok=True)
+        sid = datetime.now().strftime("%Y-%m-%dT%H-%M-%S")
+        path = self.summarizer_history_dir / f"{sid}.json"
+        path.write_text(summary.model_dump_json(indent=2), encoding="utf-8")
+        return path
+
+    def run(self, user_input: str) -> str:
         if "/think" in user_input:
             user_input = user_input.replace("/think", "").strip()
             classification = self._classify(user_input)
@@ -112,14 +192,11 @@ class Agent():
         else:
             classification = self._classify(user_input)
             use_thinking = classification.mode == "thinking"
-            
 
-        # 2. Translate (if thinking)
         text = user_input
         if use_thinking and not self._looks_english(text):
             text = self._translate(user_input)
-        
-        # 3. Setting the temperature
+
         temperature = LEVEL_TO_TEMP[classification.level]
         agent_options = {**self.Agent_model[3], "temperature": temperature}
         self.agn_hist.append({"role": "user", "content": text})
@@ -131,16 +208,23 @@ class Agent():
                 options=agent_options,
                 keep_alive=self.Agent_model[4],
                 think=use_thinking,
-                tools=self.tool_list
+                tools=self.tool_list,
             )
 
-            output = agn_model.message.model_dump()
+            msg = agn_model.message
+
+            # fallback: if the model put its answer only in thinking, promote it to content
+            if not (msg.content or "").strip() and msg.thinking:
+                msg.content = msg.thinking.strip()
+                msg.thinking = None
+
+            output = msg.model_dump()
             self.agn_hist.append(output)
-        
-            if not agn_model.message.tool_calls:
+
+            if not msg.tool_calls:
                 return (classification, agn_model)
 
-            for call in agn_model.message.tool_calls:
+            for call in msg.tool_calls:
                 name = call.function.name
                 args = call.function.arguments or {}
                 if isinstance(args, str):
@@ -155,7 +239,9 @@ class Agent():
                     except Exception as exc:
                         result = f"ERROR: {type(exc).__name__}: {exc}"
 
-                self.agn_hist.append({"role": "tool", "tool_name": name, "content": str(result),})
-                self.agn_hist.append({"role": "user", "content": text})
-                
+                result_str = str(result)
+                if len(result_str) > 1500:
+                    result_str = result_str[:1500] + f"\n[... truncated {len(result_str) - 1500} chars]"
+                self.agn_hist.append({"role": "tool", "tool_name": name, "content": result_str})
+
         return "[agent] hit max_turns without a final answer"
