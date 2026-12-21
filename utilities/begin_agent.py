@@ -128,40 +128,6 @@ def add_machine_data() -> None:
         f"Packages: {', '.join(pkgs)}"
     )
 
-    # ---------- Ollama ----------
-    try:
-        with urllib.request.urlopen("http://localhost:11434/api/tags", timeout=1.5) as r:
-            tags = json.loads(r.read().decode())
-        installed = [
-            f"{m.get('name')}({m.get('size',0)/1024**3:.1f}GB)"
-            for m in tags.get("models", [])
-        ]
-        with urllib.request.urlopen("http://localhost:11434/api/ps", timeout=1.5) as r:
-            ps = json.loads(r.read().decode())
-        loaded = [m.get("name") for m in ps.get("models", [])]
-        out.append(
-            f"=== OLLAMA ===\n"
-            f"Status: running\n"
-            f"Installed ({len(installed)}): {', '.join(installed) or 'none'}\n"
-            f"Loaded: {', '.join(loaded) or 'none'}"
-        )
-    except Exception as e:
-        out.append(f"=== OLLAMA ===\nStatus: unreachable ({type(e).__name__})")
-
-    # ---------- Git ----------
-    if (cwd / ".git").exists():
-        git_lines = []
-        for cmd in (["git", "branch", "--show-current"],
-                    ["git", "status", "-sb"],
-                    ["git", "log", "-1", "--oneline"]):
-            try:
-                r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
-                                   timeout=2.0, encoding="utf-8", errors="replace")
-                git_lines.append((r.stdout or "").strip().splitlines()[0] if r.stdout else "")
-            except Exception:
-                pass
-        out.append("=== GIT ===\n" + "\n".join(l for l in git_lines if l))
-
     # ---------- Directory tree ----------
     tree, count = [], 0
     try:
