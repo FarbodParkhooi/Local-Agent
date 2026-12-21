@@ -240,8 +240,8 @@ class Agent():
                         result = f"ERROR: {type(exc).__name__}: {exc}"
 
                 result_str = str(result)
-                if len(result_str) > 1500:
-                    result_str = result_str[:1500] + f"\n[... truncated {len(result_str) - 1500} chars]"
+                if len(result_str) > 4000:
+                    result_str = result_str[:4000] + f"\n[... truncated {len(result_str) - 4000} chars]"
                 self.agn_hist.append({"role": "tool", "tool_name": name, "content": result_str})
 
         return "[agent] hit max_turns without a final answer"
