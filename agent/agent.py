@@ -10,8 +10,7 @@ import json
 class Agent_data:
     def __init__(self, Classifier_model, Translator_model,
                  Agent_model, max_turns, client, tool_list,
-                 machine_data, summarizer_soul, summarizer_history_dir,
-                 last_sessions_summary):
+                 machine_data, summarizer_soul, summarizer_history_dir):
         self.Classifier_model: tuple[str, str, dict, str | int]      = Classifier_model
         self.Translator_model: tuple[str, str, dict, str | int]      = Translator_model
         self.Agent_model:      tuple[str, str, list, dict, str | int] = Agent_model
@@ -21,7 +20,6 @@ class Agent_data:
         self.machine_data = machine_data
         self.summarizer_soul = summarizer_soul
         self.summarizer_history_dir = summarizer_history_dir
-        self.last_sessions_summary = last_sessions_summary
 
 
 class Agent():
@@ -35,23 +33,7 @@ class Agent():
         self.client = data.client
         self.summarizer_soul = data.summarizer_soul
         self.summarizer_history_dir = data.summarizer_history_dir
-        self.last_sessions_summary = data.last_sessions_summary
-
-        # only agent keeps a history now
-        self.agn_hist = self._validate_history(list(data.Agent_model[2]), data.Agent_model[1])
-        self.agn_hist.insert(1, {"role": "system", "content": f"LATEST MACHINE DATA:\n{data.machine_data}"})
-        n = len(data.last_sessions_summary)
-        for i, s in enumerate(data.last_sessions_summary, start=1):
-            summary_text = s.get("summary") or ""
-            if summary_text:
-                recency = i - n
-                self.agn_hist.insert(
-                    2 + i - 1,
-                    {
-                        "role": "system",
-                        "content": f"[PREVIOUS SESSION {recency}]: {summary_text}",
-                    },
-                )
+        self.agn_hist = []
 
     @staticmethod
     def _validate_history(history: list, system_prompt: str) -> list:

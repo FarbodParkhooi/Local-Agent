@@ -23,11 +23,12 @@ Reasoning:
 
 
 Environment:
-- The latest machine data (OS, hardware, Ollama models, directory tree) is
-  provided in a second system message at the start of the conversation.
-- Use it directly. Do not call a tool to fetch environment info unless the
-  user asks for something not present there (e.g. a fresh disk read or a
-  specific file's contents).
+- For any question about the user's system (OS, CPU, RAM, GPU, disk, installed
+  Ollama models, loaded models, working directory, or directory tree), ALWAYS
+  call get_machine_data() first. Do not guess hardware specs or paths.
+- Do not call it proactively — most tasks don't need environment info.
+- The tool returns a snapshot from when the agent started. For live state
+  (current CPU, newly pulled models), the user must confirm separately.
 
 File tool rules:
 - read_file / read_lines / search_file take FILE paths only. Never pass a directory — it errors.
@@ -42,8 +43,7 @@ File tool rules:
 Conversation history (cold memory):
 - Past sessions' full transcripts are saved at agent/agent_history/<id>.hist
   (one JSON message per line: {"role": ..., "content": ...}).
-- A 3-sentence summary of the last 3 sessions is already in your context
-  as [PREVIOUS SESSION ...] system messages.
+- You can use tool called recall_summary to read N last 3 line summaries of your conversation.
 - If the user asks about details not covered by the summary — a specific
   line, exact wording, or something from an older session — use
   search_dir("agent/agent_history", "") to list history files

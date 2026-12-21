@@ -36,17 +36,7 @@ print(f"{Fore.GREEN} [+] Updated your machine data")
 # Default values
 def load_history(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-def load_last_sessions(n: int = 3) -> list[dict]:
-    if not SUMMARIZER_HISTORY.is_dir():
-        return []
-    files = sorted(SUMMARIZER_HISTORY.glob("*.json"))[-n:]
-    out = []
-    for f in files:
-        try:
-            out.append(json.loads(f.read_text(encoding="utf-8")))
-        except Exception:
-            pass
-    return out
+
 BASE_DIR              = Path(__file__).resolve().parent
 CLASSIFIER_SOUL       = (BASE_DIR / "agent" / "classifier" / "classifier.soul").read_text(encoding="utf-8")
 TRANSLATOR_SOUL       = (BASE_DIR / "agent" / "translator" / "translator.soul").read_text(encoding="utf-8")
@@ -55,9 +45,7 @@ AGENT_SOUL            = (BASE_DIR / "agent" / "system.soul").read_text(encoding=
 CHAT_HISTORY          = []
 MACHINE_DATA          = (BASE_DIR / "agent" / "machine.soul").read_text(encoding="utf-8")
 AGENT_MODEL           = "qwen3.5:9b"
-TOOL_LIST             = (read_file, read_lines, search_file, file_info, list_dir, read_pdf, search_dir, write_file)
-SUMMARIZER_HISTORY    = (BASE_DIR / "agent" / "summarizer" / "summarizer_history")
-LAST_SESSIONS_SUMMARY = load_last_sessions(3)
+TOOL_LIST             = (read_file, read_lines, search_file, file_info, list_dir, read_pdf, search_dir, write_file, get_machine_data, recall_summary)
 
 # Defining config data
 cls_config = task_classifier_model(model_name="qwen2.5:0.5b-instruct") # qwen2.5:1.5b-instruct
@@ -76,7 +64,6 @@ agent_data = Agent_data(
     machine_data=MACHINE_DATA,
     summarizer_soul=SUMMARIZER_SOUL,
     summarizer_history_dir=SUMMARIZER_HISTORY,
-    last_sessions_summary=LAST_SESSIONS_SUMMARY
 )
 
 agent = Agent(agent_data)

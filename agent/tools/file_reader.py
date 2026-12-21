@@ -1,7 +1,9 @@
 from pathlib import Path
-import pymupdf, os
+import pymupdf, os, json
 
-DEFAULT_MAX_CHARS = 8000
+BASE_DIR              = Path(__file__).resolve().parent.parent
+SUMMARIZER_HISTORY    = (BASE_DIR / "summarizer" / "summarizer_history")
+DEFAULT_MAX_CHARS = 4500
 
 def read_file(file_address: str | Path, max_chars: int = DEFAULT_MAX_CHARS) -> str:
     """Read a text file (or the beginning of a large one).
@@ -288,3 +290,57 @@ def search_dir(dir_address: str | Path, query: str = "", max_matches: int = 50,
     if len(hits) >= max_matches:
         out += f"\n... (capped at {max_matches} matches)"
     return out
+
+def get_machine_data() -> str:
+    """Return the user's machine information snapshot.
+
+    Includes: OS, CPU, RAM, GPU, disk space, working directory, installed
+    Ollama models, loaded models, Git status, directory tree, and env vars.
+
+    Call this when the user asks about their system, hardware, GPU, disk,
+    installed Ollama models, or where files are located. Do NOT guess
+    hardware specs — always fetch with this tool first.
+
+    Returns fresh data from startup; results reflect the state when the
+    agent started, not current live state.
+    """
+    try:
+        MACHINE_DATA = (BASE_DIR / "machine.soul").read_text(encoding="utf-8")
+        return MACHINE_DATA
+    except Exception as exc:
+        return f"ERROR: {type(exc).__name__}: {exc}"
+
+def recall_summary(N:int = 3) -> str:
+    """This function reads the last N history summary files
+    
+    Use when you want to recall the general context of your conversation in the past.
+
+    Args:
+        N: the number of chat summaries you want to access. (3 means last three chat summaries)
+    """
+    if not SUMMARIZER_HISTORY.is_dir():
+        return ""
+
+    files = sorted(SUMMARIZER_HISTORY.glob("*.json"))[-N:]
+    out = []
+
+    for i, f in enumerate(reversed(files)):
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+
+            if i == 0:
+                tag = "LAST CONVERSATION"
+            elif i == 1:
+                tag = "PREVIOUS CONVERSATION"
+            else:
+                tag = f"{i + 1} CONVERSATIONS AGO"
+
+            out.append(
+                f"=== {tag} ===\n"
+                f"{json.dumps(data, indent=2, ensure_ascii=False)}"
+            )
+
+        except Exception:
+            pass
+
+    return "\n\n".join(out)
