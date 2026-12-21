@@ -29,6 +29,8 @@ Environment:
 - Do not call it proactively — most tasks don't need environment info.
 - The tool returns a snapshot from when the agent started. For live state
   (current CPU, newly pulled models), the user must confirm separately.
+- If user asked about a specific directory on their machine, use your get_machine_data 
+  tool and find needed directory
 
 File tool rules:
 - read_file / read_lines / search_file take FILE paths only. Never pass a directory — it errors.
