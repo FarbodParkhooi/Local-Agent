@@ -214,6 +214,9 @@ class Agent():
         agent_options = {**self.Agent_model[3], "temperature": temperature}
         self.agn_hist.append({"role": "user", "content": text})
 
+        TURN_TOOL_BUDGET = 8000       # total tool-result chars per user turn
+        turn_tool_chars = 0
+
         for _ in range(self.max_turns):
             if on_status:
                 on_status("thinking")
@@ -299,6 +302,19 @@ class Agent():
                 result_str = str(result)
                 if len(result_str) > 4000:
                     result_str = result_str[:4000] + f"\n[... truncated {len(result_str) - 4000} chars]"
-                self.agn_hist.append({"role": "tool", "tool_name": name, "content": result_str})
+
+                if turn_tool_chars + len(result_str) > TURN_TOOL_BUDGET:
+                    self.agn_hist.append({
+                        "role": "tool",
+                        "tool_name": name,
+                        "content": (
+                            f"[TOOL RESULT OMITTED — turn budget exceeded. "
+                            f"{turn_tool_chars} chars of tool results are already in context. "
+                            f"Answer with what you already have.]"
+                        ),
+                    })
+                else:
+                    turn_tool_chars += len(result_str)
+                    self.agn_hist.append({"role": "tool", "tool_name": name, "content": result_str})
 
         return "[agent] hit max_turns without a final answer"
