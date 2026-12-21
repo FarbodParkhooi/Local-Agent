@@ -42,18 +42,31 @@ def read_file(file_address: str | Path, max_chars: int = DEFAULT_MAX_CHARS) -> s
         + f"to page through.]"
     )
 
-def read_lines(file_address: str | Path, start_line: int = 1, end_line: int = 200,) -> str:
+def read_lines(file_address: str | Path, start_line: int = 1, end_line: int = 200,
+               max_total_chars: int = 2500) -> str:
     """Read a specific range of lines from a text file.
 
     Use this to page through a file after read_file reports a truncation.
+    Each line is returned prefixed with its line number so you can follow up
+    with a narrower range if the output is truncated.
 
     Args:
         file_address: Path to the file. DO NOT insert directory path, just real file addresses.
         start_line: First line to read (1-indexed, inclusive).
         end_line: Last line to read (1-indexed, inclusive).
+        max_total_chars: Maximum total characters to return (default 2500).
     """
+    p = Path(file_address)
+    if p.is_dir():
+        return (f"ERROR: '{file_address}' is a directory, not a file. "
+                f"read_lines reads INSIDE ONE FILE. "
+                f"Use list_dir({str(p)!r}) to see files, "
+                f"or search_dir({str(p)!r}) to find files by name.")
+    if not p.is_file():
+        return f"ERROR: file not found: {file_address}"
+
     try:
-        lines = Path(file_address).read_text(encoding="utf-8", errors="replace").splitlines()
+        lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
     except FileNotFoundError:
         return f"ERROR: file not found: {file_address}"
     except Exception as exc:
@@ -65,24 +78,43 @@ def read_lines(file_address: str | Path, start_line: int = 1, end_line: int = 20
     if start >= total:
         return f"ERROR: start_line {start_line} is past end of file ({total} lines)"
 
-    chunk = lines[start:end]
-    return f"[lines {start + 1}-{end} of {total}]\n" + "\n".join(chunk)
+    header = f"[lines {start + 1}-{end} of {total}]\n"
+    out = header
+    for i in range(start, end):
+        part = f"{i + 1}: {lines[i]}\n"
+        if len(out) + len(part) > max_total_chars:
+            out += f"[... truncated — lines {i + 1}-{end} not shown. "
+            out += f"Call read_lines with a smaller range starting at {i + 1}.]\n"
+            break
+        out += part
+    return out.rstrip()
 
-def search_file(file_address: str | Path, query: str, max_matches: int = 50, context_lines: int = 0) -> str:
+def search_file(file_address: str | Path, query: str, max_matches: int = 50,
+                context_lines: int = 0, max_line_chars: int = 1200) -> str:
     """Search a file for a substring (case-insensitive), returning line numbers.
 
     Use this to find specific content in a large file without reading all of it.
+    Each matching line is shown up to max_line_chars; if a line is longer, a
+    suffix shows how many more characters are on it (use read_lines to see
+    the rest).
 
     Args:
         file_address: Path to the file. DO NOT insert directory path, just real file addresses.
         query: Substring to search for (case-insensitive).
         max_matches: Maximum matches to return (default 50).
         context_lines: Extra lines to show before and after each match.
+        max_line_chars: Maximum characters to show per line (default 1200).
     """
+    p = Path(file_address)
+    if p.is_dir():
+        return (f"ERROR: '{file_address}' is a directory, not a file. "
+                f"search_file searches INSIDE ONE FILE. "
+                f"Use list_dir({str(p)!r}) to see files, "
+                f"or search_dir({str(p)!r}, {query!r}) to find files by name.")
+    if not p.is_file():
+        return f"ERROR: not a file: {file_address}"
     try:
-        lines = Path(file_address).read_text(encoding="utf-8", errors="replace").splitlines()
-    except FileNotFoundError:
-        return f"ERROR: file not found: {file_address}"
+        lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
     except Exception as exc:
         return f"ERROR: {type(exc).__name__}: {exc}"
 
@@ -91,13 +123,20 @@ def search_file(file_address: str | Path, query: str, max_matches: int = 50, con
     if not hits:
         return f"no matches for {query!r} in {len(lines)} lines"
 
+    def fmt(idx: int) -> str:
+        line = lines[idx]
+        shown = line[:max_line_chars]
+        if len(line) > max_line_chars:
+            shown += f" ...({len(line) - max_line_chars} more chars)"
+        return shown
+
     out_parts = []
     for i in hits[:max_matches]:
         lo = max(0, i - context_lines)
         hi = min(len(lines), i + context_lines + 1)
         for j in range(lo, hi):
             marker = "→" if j == i else " "
-            out_parts.append(f"{marker} {j + 1}: {lines[j][:300]}")
+            out_parts.append(f"{marker} {j + 1}: {fmt(j)}")
         if context_lines:
             out_parts.append("")
 
@@ -153,7 +192,20 @@ def list_dir(dir_address: str|Path) -> str:
     except Exception as exc:
         return f"Unknown error: {exc}"
 
-def read_pdf(file_address: str | Path, max_chars: int = 8000) -> str:
+def read_pdf(file_address: str | Path, start_page: int = 1, end_page: int | None = None,
+             max_chars: int = 8000) -> str:
+    """Read a PDF and return its plain text.
+
+    Use this for PDF files. For large PDFs, use start_page/end_page to page
+    through (1-indexed). Output is capped at max_chars with a truncation
+    marker showing which page it stopped at.
+
+    Args:
+        file_address: Path to the PDF file.
+        start_page: First page to read (1-indexed, default 1).
+        end_page: Last page to read (1-indexed, inclusive). None = all remaining pages.
+        max_chars: Maximum characters to return (default 8000).
+    """
     try:
         file = pymupdf.open(file_address)
     except FileNotFoundError:
@@ -161,13 +213,24 @@ def read_pdf(file_address: str | Path, max_chars: int = 8000) -> str:
     except Exception as exc:
         return f"ERROR: {type(exc).__name__}: {exc}"
 
-    result = f"PDF_READER_TOOL: total pages={len(file)}\n"
+    total_pages = len(file)
+    start = max(1, int(start_page)) - 1
+    end = total_pages if end_page is None else min(total_pages, int(end_page))
+
+    if start >= total_pages:
+        file.close()
+        return f"ERROR: start_page {start_page} is past end (total {total_pages} pages)"
+
+    result = f"PDF_READER_TOOL: pages {start + 1}-{end} of {total_pages}\n"
     used = len(result)
     try:
-        for page in file:
-            block = f"PDF_READER_TOOL: Page {page.number + 1}\n{page.get_text()}\n"
+        for page_num in range(start, end):
+            page = file[page_num]
+            block = f"PDF_READER_TOOL: Page {page_num + 1}\n{page.get_text()}\n"
             if used + len(block) > max_chars:
-                result += f"\n[TRUNCATED at page {page.number + 1} of {len(file)} — use a page-specific PDF tool or read_pdf_pages]"
+                result += (f"\n[TRUNCATED at page {page_num + 1}. "
+                           f"Call read_pdf({str(file_address)!r}, start_page={page_num + 1}) "
+                           f"to continue.]")
                 break
             result += block
             used += len(block)
@@ -175,11 +238,15 @@ def read_pdf(file_address: str | Path, max_chars: int = 8000) -> str:
         file.close()
     return result
 
-def search_dir(dir_address: str | Path, query: str = "", max_matches: int = 50, max_depth: int = 4) -> str:
+def search_dir(dir_address: str | Path, query: str = "", max_matches: int = 50,
+               max_depth: int = 4) -> str:
     """Recursively search a directory tree for files whose name matches query.
 
     Use this when the user does not know a filename or asks to search across
     folders. If query is empty, returns a recursive listing of files.
+
+    Hidden directories (starting with .) and common noise directories
+    (.git, node_modules, __pycache__, .venv, etc.) are skipped.
 
     Args:
         dir_address: Root directory to search.
@@ -196,13 +263,17 @@ def search_dir(dir_address: str | Path, query: str = "", max_matches: int = 50, 
 
     q = query.lower()
     hits: list[str] = []
+    noise = ("__pycache__", "node_modules", ".venv", "venv")
 
     for dirpath, dirnames, filenames in os.walk(root):
         depth = len(Path(dirpath).relative_to(root).parts)
         if depth > max_depth:
             dirnames[:] = []
             continue
-        dirnames[:] = [d for d in dirnames]
+        dirnames[:] = [
+            d for d in dirnames
+            if not d.startswith(".") and d not in noise
+        ]
         for fname in filenames:
             if not q or q in fname.lower():
                 hits.append(str(Path(dirpath) / fname))
