@@ -222,7 +222,7 @@ class Agent():
             self.agn_hist.append(output)
 
             if not msg.tool_calls:
-                return (classification, agn_model)
+                return agn_model.message.content
 
             for call in msg.tool_calls:
                 name = call.function.name
