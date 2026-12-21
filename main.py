@@ -103,7 +103,7 @@ def main():
 
             output = agent.run(user_input)
 
-            print(f"< {output}")
+            print(f"{Fore.BLUE}< {output}")
 
         except KeyboardInterrupt:
             _quit()
