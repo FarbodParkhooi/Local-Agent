@@ -20,3 +20,7 @@ Rules:
 - Summarize only what actually happened in the conversation — do not guess.
 - Do not answer the user's questions in the summary — just describe what was
   asked and what was done.
+
+- When writing file paths, copy them byte-for-byte. Preserve backslashes
+  exactly as they appeared — never convert \D to \n or any other escape.
+  If unsure, wrap the path in backticks.

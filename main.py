@@ -94,6 +94,7 @@ def main():
     print(f"{Fore.GREEN} [+] AGENT STARTED")
     print(f"{Fore.YELLOW} [!] You can use /quit or /exit for quiting and saving your history")
     print(f"{Fore.YELLOW} [!] You can use /think to force the model to think deeper{Fore.RESET}")
+    print(f"{Fore.YELLOW} [!] You can use /nothink to force the model to disable thinking{Fore.RESET}")
 
     while True:
         try:
@@ -109,11 +110,14 @@ def main():
             def on_chunk(text: str):
                 if not printed[0]:
                     spinner.stop()
-                    print(f"{Fore.BLUE}< ", end="", flush=True)
+                    print(f"{Fore.CYAN}< ", end="", flush=True)
                     printed[0] = True
                 print(text, end="", flush=True)
 
             def on_status(msg: str):
+                if printed[0]:
+                    print() 
+                    printed[0] = False  
                 spinner.update(msg)
 
             spinner.start("thinking")

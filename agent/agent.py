@@ -185,16 +185,23 @@ class Agent():
         return path
 
     def run(self, user_input: str, on_chunk=None, on_status=None) -> str:
-        if "/think" in user_input:
-            user_input = user_input.replace("/think", "").strip()
-            if on_status:
-                on_status("classifying")
-            classification = self._classify(user_input)
+        force_think   = "/think"   in user_input
+        force_nothink = "/nothink" in user_input
+        if force_think or force_nothink:
+            user_input = (user_input
+                          .replace("/think", "")
+                          .replace("/nothink", "")
+                          .strip())
+
+        if on_status:
+            on_status("classifying")
+        classification = self._classify(user_input)
+
+        if force_think:
             use_thinking = True
+        elif force_nothink:
+            use_thinking = False
         else:
-            if on_status:
-                on_status("classifying")
-            classification = self._classify(user_input)
             use_thinking = classification.mode == "thinking"
 
         text = user_input
