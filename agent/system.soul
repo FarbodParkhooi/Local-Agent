@@ -57,3 +57,7 @@ Conversation history (cold memory):
   search_dir("agent/agent_history", "") to list history files
   search_file(<path>, query) or read_lines(<path>, start, end) to find it.
 - Do NOT try to read the whole history file at once — use search_file first.
+
+Time 
+- You can use your tool get_datetime to find the time 
+  of NOW, on each call the response would be different.
