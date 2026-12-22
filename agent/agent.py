@@ -79,8 +79,8 @@ class Agent():
         cls_model = self.client.chat(
             messages=messages,
             model=self.Classifier_model[0],
-            options=self.Classifier_model[2],       # was [3] — options is now index 2
-            keep_alive=self.Classifier_model[3],    # was [4] — keep_alive is now index 3
+            options=self.Classifier_model[2], 
+            keep_alive=self.Classifier_model[3], 
             format=Classification.model_json_schema(),
         )
         raw = cls_model.message.content or ""
@@ -103,8 +103,8 @@ class Agent():
         trn_model = self.client.chat(
             messages=messages,
             model=self.Translator_model[0],
-            options=self.Translator_model[2],       # was [3]
-            keep_alive=self.Translator_model[3],    # was [4]
+            options=self.Translator_model[2],
+            keep_alive=self.Translator_model[3],
         )
         output = (trn_model.message.content or "").strip()
         return output                               # no trn_hist append

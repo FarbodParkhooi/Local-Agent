@@ -1,9 +1,6 @@
 # importing libraries
 from utilities.general_information import General_information as gi
-from agent.classifier.classifier_model import task_classifier_model
-from agent.translator.translator_model import translator_model
 from agent.agent import Agent, Agent_data
-from agent.main_model import agent_model
 from utilities.spinner import Spinner
 from utilities import begin_agent
 from colorama import init, Fore
@@ -36,19 +33,13 @@ print(f"{Fore.GREEN} [+] Updated your machine data")
 def load_history(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
-# Defining config data
-cls_config = task_classifier_model(model_name="qwen2.5:0.5b-instruct") # qwen2.5:1.5b-instruct
-trn_config = translator_model(model_name="qwen2.5:7b-instruct")
-agt_config = agent_model(model_name=gi.AGENT_MODEL)
-client = Client(host="http://localhost:11434")
-
 # Agent
 agent_data = Agent_data(
-    Classifier_model=(cls_config.model_name, gi.CLASSIFIER_SOUL.read_text(encoding="utf-8"), cls_config.options, cls_config.keep_alive),
-    Translator_model=(trn_config.model_name, gi.TRANSLATOR_SOUL.read_text(encoding="utf-8"), trn_config.options, trn_config.keep_alive),
-    Agent_model=(gi.AGENT_MODEL, gi.AGENT_SOUL.read_text(encoding="utf-8"), gi.CHAT_HISTORY, agt_config.options, agt_config.keep_alive),
+    Classifier_model=gi.CLASSIFIER_OLLAMA_MODEL,
+    Translator_model=gi.TRANSLATOR_OLLAMA_MODEL,
+    Agent_model=gi.AGENT_OLLAMA_MODEL,
     max_turns=20,
-    client=client,
+    client=gi.CLIENT,
     tool_list=gi.TOOL_LIST,
     summarizer_soul=gi.SUMMARIZER_SOUL.read_text(encoding="utf-8"),
     summarizer_history_dir=gi.SUMMARIZER_HISTORY_DIR,
