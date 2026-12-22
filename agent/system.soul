@@ -44,6 +44,9 @@ File tool rules:
     2. Do not repeat the exact same failing call.
     3. If access is truly denied (OS permission), tell the user clearly and ask for a specific path.
 - Never end a turn with an empty message. If you cannot proceed, write a short explanation.
+- write_file tool overwrite whole file. Use for NEW files or complete rewrites.
+- delete_file_or_dir tool removes a file or directory. Call file_info first.
+- move_file         = move or rename a file/directory.
 
 Conversation history (cold memory):
 - Past sessions' full transcripts are saved at agent/agent_history/<id>.hist
