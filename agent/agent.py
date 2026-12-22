@@ -173,9 +173,9 @@ class Agent():
         force_nothink = "/nothink" in user_input
         if force_think or force_nothink:
             user_input = (user_input
-                          .replace("/think", "")
-                          .replace("/nothink", "")
-                          .strip())
+                        .replace("/think", "")
+                        .replace("/nothink", "")
+                        .strip())
 
         if on_status:
             on_status("classifying")
@@ -201,11 +201,6 @@ class Agent():
         TURN_TOOL_BUDGET = 8000
         turn_tool_chars = 0
 
-        # Generation management
-        MAX_CONTINUATIONS = 10
-        continuation_count = 0
-        response_parts = []
-
         for _ in range(self.max_turns):
             if on_status:
                 on_status("thinking")
@@ -213,7 +208,6 @@ class Agent():
             accumulated_content = ""
             accumulated_thinking = ""
             accumulated_tool_calls = []
-            done_reason = None
 
             if on_chunk is not None:
                 stream = self.client.chat(
@@ -235,21 +229,6 @@ class Agent():
 
                     if chunk.message.tool_calls:
                         accumulated_tool_calls.extend(chunk.message.tool_calls)
-
-                    if chunk.done:
-                        done_reason = chunk.done_reason
-
-                        print(
-                            f"\n[DEBUG] Prompt tokens: {chunk.prompt_eval_count}"
-                        )
-
-                        print(
-                            f"[DEBUG] Generated tokens: {chunk.eval_count}"
-                        )
-
-                        print(
-                            f"[DEBUG] Finish reason: {done_reason}"
-                        )
             else:
                 agn_model = self.client.chat(
                     messages=self.agn_hist,
@@ -260,7 +239,6 @@ class Agent():
                     tools=self.tool_list,
                 )
                 msg = agn_model.message
-                done_reason = agn_model.done_reason
                 accumulated_content = msg.content or ""
                 accumulated_thinking = msg.thinking or ""
                 accumulated_tool_calls = list(msg.tool_calls or [])
@@ -286,44 +264,13 @@ class Agent():
                     ]
                 self.agn_hist.append(msg_dict)
 
-            # Collect generated response
-            if accumulated_content:
-                response_parts.append(accumulated_content)
-
-            # Check if generation stopped because of token limit
             if not accumulated_tool_calls:
-
-                if done_reason == "length":
-
-                    if continuation_count < MAX_CONTINUATIONS:
-
-                        continuation_count += 1
-
-                        if on_status:
-                            on_status(
-                                f"continuing response ({continuation_count}/{MAX_CONTINUATIONS})"
-                            )
-
-                        self.agn_hist.append({
-                            "role": "user",
-                            "content": (
-                                "Your previous response was interrupted because "
-                                "the generation limit was reached. Continue exactly "
-                                "where you stopped. Do not repeat previous content. "
-                                "Complete the unfinished task."
-                            )
-                        })
-
-                        continue
-
-                    return "".join(response_parts)
-
-                return "".join(response_parts)
+                return accumulated_content
 
             for call in accumulated_tool_calls:
                 name = call.function.name
                 if on_status:
-                    on_status(name)     # e.g. "search_dir" → 🔧 search_dir... 0.4s
+                    on_status(name)
 
                 args = call.function.arguments or {}
                 if isinstance(args, str):
