@@ -1,26 +1,19 @@
+from utilities.general_information import General_information as gi
 import subprocess, json, platform, shutil, socket, sys, os
 from pathlib import Path
 import urllib.request
 
-BASE_DIR              = Path(__file__).resolve().parent.parent
-CLASSIFIER_SOUL       = (BASE_DIR / "agent" / "classifier" / "classifier.soul")
-TRANSLATOR_SOUL       = (BASE_DIR / "agent" / "translator" / "translator.soul")
-AGENT_SOUL            = (BASE_DIR / "agent" / "system.soul")
-SUMMARIZER_SOUL       = (BASE_DIR / "agent" / "summarizer" / "summarizer.soul")
-SUMMARIZER_HISTORY    = (BASE_DIR / "agent" / "summarizer" / "summarizer_history")
-AGENT_HISTORY         = (BASE_DIR / "agent" / "agent_history")
-
 def validate_directories() -> tuple[bool, str]:
-    validated = SUMMARIZER_HISTORY.exists() and SUMMARIZER_HISTORY.is_dir() and AGENT_HISTORY.exists() and AGENT_HISTORY.is_dir()
+    validated = gi.SUMMARIZER_HISTORY_DIR.exists() and gi.SUMMARIZER_HISTORY_DIR.is_dir() and gi.AGENT_HISTORY.exists() and gi.AGENT_HISTORY.is_dir()
     if validated:
         return (True, "History exists.")
     else:
-        try:    shutil.rmtree(SUMMARIZER_HISTORY)
+        try:    shutil.rmtree(gi.SUMMARIZER_HISTORY_DIR)
         except: pass
-        try:    shutil.rmtree(AGENT_HISTORY)
+        try:    shutil.rmtree(gi.AGENT_HISTORY)
         except: pass
-        os.makedirs(SUMMARIZER_HISTORY, exist_ok=True)
-        os.makedirs(AGENT_HISTORY, exist_ok=True)
+        os.makedirs(gi.SUMMARIZER_HISTORY_DIR, exist_ok=True)
+        os.makedirs(gi.AGENT_HISTORY, exist_ok=True)
         return (False, "Some files were missing, restarted history.")
 
 
@@ -30,7 +23,7 @@ def validate_soul_files() -> tuple[bool, str]:
 
         returns a tuple (validated:bool, description:str)
     """
-    validated = CLASSIFIER_SOUL.is_file() and TRANSLATOR_SOUL.is_file() and AGENT_SOUL.is_file() and SUMMARIZER_SOUL.is_file()
+    validated = gi.CLASSIFIER_SOUL.is_file() and gi.TRANSLATOR_SOUL.is_file() and gi.AGENT_SOUL.is_file() and gi.SUMMARIZER_SOUL.is_file()
     if validated:   return (True,  "Every file existed.")
     else:           return (False, "Some souls were missing. You can't run agent without them")
 
@@ -41,7 +34,7 @@ def add_machine_data() -> None:
     out = []
 
     try:
-        cwd = BASE_DIR
+        cwd = gi.BASE_DIR
     except Exception:
         cwd = Path.cwd()
 
@@ -174,4 +167,4 @@ def add_machine_data() -> None:
     if len(result) > MAX_CHARS:
         result = result[:MAX_CHARS] + "\n\n[TRUNCATED — output exceeded 6000 chars]"
 
-    Path(BASE_DIR / "agent" / "machine.soul").write_text(result, encoding="utf-8")
+    gi.MACHINE_DATA.write_text(result, encoding="utf-8")

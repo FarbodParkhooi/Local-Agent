@@ -1,8 +1,7 @@
+from utilities.general_information import General_information as gi
 from pathlib import Path
 import pymupdf, os, json
 
-BASE_DIR              = Path(__file__).resolve().parent.parent
-SUMMARIZER_HISTORY    = (BASE_DIR / "summarizer" / "summarizer_history")
 DEFAULT_MAX_CHARS = 4500
 
 def read_file(file_address: str | Path, max_chars: int = DEFAULT_MAX_CHARS) -> str:
@@ -305,8 +304,7 @@ def get_machine_data() -> str:
     agent started, not current live state.
     """
     try:
-        MACHINE_DATA = (BASE_DIR / "machine.soul").read_text(encoding="utf-8")
-        return MACHINE_DATA
+        return gi.MACHINE_DATA.read_text(encoding="utf-8")
     except Exception as exc:
         return f"ERROR: {type(exc).__name__}: {exc}"
 
@@ -328,10 +326,7 @@ def recall_summary(N: int = 3) -> str:
         N: Number of previous session summaries to return (default 3).
            Returns the N most recent sessions, newest first.
     """
-    if not SUMMARIZER_HISTORY.is_dir():
-        return ""
-
-    files = sorted(SUMMARIZER_HISTORY.glob("*.json"))[-N:]
+    files = sorted(gi.SUMMARIZER_HISTORY_DIR.glob("*.json"))[-N:]
     out = []
 
     for i, f in enumerate(reversed(files)):
@@ -354,3 +349,6 @@ def recall_summary(N: int = 3) -> str:
             pass
 
     return "\n\n".join(out)
+
+def read_file_smart(file_address: str | Path, wanted_info: str):
+    pass
