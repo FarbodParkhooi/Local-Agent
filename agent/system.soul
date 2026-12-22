@@ -36,18 +36,29 @@ Environment:
   working directory, and the project tree.
 
 File tool rules:
-- For reading a text file, it's better to use read_file_smart to save token, also there is no cap
+- For SMALL-to-MEDIUM files where you only need specific info, prefer read_file_smart —
+  it uses a helper LLM and costs ~10x fewer tokens than read_file. It caps files at
+  10000 chars; for anything larger use search_file / read_lines / grep_files.
 - read_file / read_lines / search_file take FILE paths only. Never pass a directory — it errors.
-- To inspect a directory, use list_dir. For deeper searches, use search_dir.
-- Do not use wildcards like "*.txt" with read_file — use search_dir instead.
+- To inspect a directory, use list_dir. For deeper filename search, use search_dir.
+- For CONTENT search across MANY files ("which file mentions X?", "where is X used?"),
+  use grep_files. It scans inside files. search_dir only matches filenames.
+- Do not use wildcards like "*.txt" with read_file — use search_dir or grep_files instead.
 - If a tool returns ERROR or PermissionError:
     1. Try the correct tool (directory → list_dir / search_dir; file → read_file).
     2. Do not repeat the exact same failing call.
     3. If access is truly denied (OS permission), tell the user clearly and ask for a specific path.
 - Never end a turn with an empty message. If you cannot proceed, write a short explanation.
-- write_file tool overwrite whole file. Use for NEW files or complete rewrites.
-- delete_file_or_dir tool removes a file or directory. Call file_info first.
-- move_file tool moves or rename a file/directory.
+
+Writing tool rules:
+- write_file      = overwrite the whole file. Use for NEW files or complete rewrites.
+- write_file_append = append to end. Use for large files: write_file first chunk,
+                   then write_file_append each subsequent chunk.
+- edit_file       = surgical find/replace. Use for ANY small change to an existing
+                   file — ~10x cheaper in tokens than rewriting. If 'old' appears
+                   multiple times, add surrounding context to make it unique.
+- delete_file_or_dir = remove a file or directory. Call file_info first.
+- move_file       = move or rename a file/directory.
 
 Conversation history (cold memory):
 - Past sessions' full transcripts are saved at agent/agent_history/<id>.hist

@@ -351,18 +351,23 @@ def recall_summary(N: int = 3) -> str:
 
     return "\n\n".join(out)
 
-def read_file_smart(file_address: str | Path, wanted_info: str):
-    """Read a text file. This tool has no limit
+def read_file_smart(file_address: str | Path, wanted_info: str, max_chars: int = 10000) -> str:
+    """Read a text file and let a small LLM extract only the information you ask for.
 
-    This tool has no length limit.
+    Use this when you need to find specific information in a medium-sized file
+    (up to ~10000 chars) without pulling the whole file into your context.
+    Much cheaper than read_file for files you only want a summary of.
+
+    IMPORTANT: files larger than max_chars are truncated before the LLM sees
+    them. For huge files, use search_file / read_lines / grep_files instead.
 
     Args:
         file_address: Path to the file. DO NOT insert directory path, just real file addresses.
-        wanted_info: You insert your wanted information as text, another llm will read your text and
-                     it will return your needed data
+        wanted_info: What you want from the file (a question or description of the info to extract).
+        max_chars: Maximum file characters to pass to the LLM (default 10000).
 
     Returns:
-        returns the llm response, which will be answer to your question
+        The LLM's answer to wanted_info, or ERROR if something failed.
     """
     try:
         path = Path(file_address)
@@ -378,41 +383,73 @@ def read_file_smart(file_address: str | Path, wanted_info: str):
             return f"ERROR: cannot decode {file_address}: {exc}"
     except Exception as exc:
         return f"ERROR: {type(exc).__name__}: {exc}"
-    
+
+    total = len(text)
+    truncated = False
+    if total > max_chars:
+        text = text[:max_chars]
+        truncated = True
+
     messages = [
         {"role": "system", "content": gi.SMART_FILE_READER_SOUL},
-        {"role": "user", "content": f"FILE_DATA:\n{text}"},
+        {
+            "role": "user",
+            "content": (
+                f"REQUESTED_INFO: {wanted_info}\n\n"
+                f"FILE_DATA:\n{text}"
+            ),
+        },
     ]
 
-    resp = gi.CLIENT.chat(
-        messages=messages,
-        model=gi.TRANSLATOR_OLLAMA_MODEL[0],
-        options=gi.TRANSLATOR_OLLAMA_MODEL[2],
-        keep_alive=gi.TRANSLATOR_OLLAMA_MODEL[3]
-    )
-    
-    return resp
+    try:
+        resp = gi.CLIENT.chat(
+            messages=messages,
+            model=gi.TRANSLATOR_OLLAMA_MODEL[0],
+            options=gi.TRANSLATOR_OLLAMA_MODEL[2],
+            keep_alive=gi.TRANSLATOR_OLLAMA_MODEL[3],
+        )
+    except Exception as exc:
+        return f"ERROR: LLM call failed — {type(exc).__name__}: {exc}"
 
-def grep_files(dir_address: str | Path, pattern: str, file_glob: str = "*", max_matches: int = 50, max_line_chars: int = 1200, context_lines: int = 0, max_depth: int = 4) -> str:
+    answer = (resp.message.content or "").strip()
+    if not answer:
+        return "ERROR: LLM returned empty response"
+
+    if truncated:
+        return (
+            f"[NOTE: file was {total} chars; only first {max_chars} chars were shown to the LLM. "
+            f"Use search_file/read_lines for anything beyond that.]\n\n"
+            f"{answer}"
+        )
+    return answer
+
+def grep_files(dir_address: str | Path, pattern: str, file_glob: str = "*",
+               max_matches: int = 50, max_line_chars: int = 1200,
+               context_lines: int = 0, max_depth: int = 4,
+               max_files: int = 5000) -> str:
     """Search file CONTENTS across a directory tree for a substring (case-insensitive).
 
-    Unlike search_file (one file) or search_dir (filenames only), this scans
-    inside every matching file in a directory. Use it when the user asks
-    "which file mentions X?" or "where is X used?".
+    Scans EVERY file including hidden/noise dirs (.git, node_modules, __pycache__,
+    .venv) — slow on large trees, so pass a file_glob like "*.py" whenever possible.
 
     Args:
         dir_address: Root directory to search.
         pattern: Substring to find in file contents (case-insensitive).
-        file_glob: Filename filter (default "*" = all files). Examples: "*.py", "*.txt".
+        file_glob: Filename filter (default "*" = all files). Use "*.py", "*.txt", etc. to speed up.
         max_matches: Maximum matching lines to return (default 50).
         max_line_chars: Max chars per line (default 1200).
         context_lines: Extra lines before/after each match (default 0).
         max_depth: Maximum recursion depth (default 4).
+        max_files: Hard cap on files scanned to prevent runaway timeouts (default 5000).
 
     Returns:
         Matching lines formatted as "<filepath>:<lineno>: <text>", or "no matches".
     """
     import fnmatch
+
+    skip_ext = (".pyc", ".pyo", ".so", ".dll", ".exe", ".bin", ".png", ".jpg",
+                ".jpeg", ".gif", ".zip", ".tar", ".gz", ".7z", ".pdf", ".mp4",
+                ".mp3", ".wav", ".ico", ".woff", ".woff2", ".ttf")
 
     try:
         root = Path(dir_address)
@@ -430,10 +467,12 @@ def grep_files(dir_address: str | Path, pattern: str, file_glob: str = "*", max_
         if depth > max_depth:
             dirnames[:] = []
             continue
-        dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+        # No dir filter — everything is searched
 
         for fname in filenames:
             if not fnmatch.fnmatch(fname, file_glob):
+                continue
+            if fname.lower().endswith(skip_ext):
                 continue
             fpath = Path(dirpath) / fname
             try:
@@ -456,13 +495,14 @@ def grep_files(dir_address: str | Path, pattern: str, file_glob: str = "*", max_
                         hits.append("")
                     if len(hits) >= max_matches:
                         break
-            if len(hits) >= max_matches:
+            if len(hits) >= max_matches or files_scanned >= max_files:
                 break
-        if len(hits) >= max_matches:
+        if len(hits) >= max_matches or files_scanned >= max_files:
             break
 
     if not hits:
-        return f"no matches for {pattern!r} in {files_scanned} files under {root}"
+        extra = f" (stopped after {files_scanned} files)" if files_scanned >= max_files else ""
+        return f"no matches for {pattern!r} in {files_scanned} files under {root}{extra}"
     out = "\n".join(hits).rstrip()
     if len(hits) >= max_matches:
         out += f"\n... (capped at {max_matches} matches across {files_scanned} files)"
