@@ -392,3 +392,78 @@ def read_file_smart(file_address: str | Path, wanted_info: str):
     )
     
     return resp
+
+def grep_files(dir_address: str | Path, pattern: str, file_glob: str = "*", max_matches: int = 50, max_line_chars: int = 1200, context_lines: int = 0, max_depth: int = 4) -> str:
+    """Search file CONTENTS across a directory tree for a substring (case-insensitive).
+
+    Unlike search_file (one file) or search_dir (filenames only), this scans
+    inside every matching file in a directory. Use it when the user asks
+    "which file mentions X?" or "where is X used?".
+
+    Args:
+        dir_address: Root directory to search.
+        pattern: Substring to find in file contents (case-insensitive).
+        file_glob: Filename filter (default "*" = all files). Examples: "*.py", "*.txt".
+        max_matches: Maximum matching lines to return (default 50).
+        max_line_chars: Max chars per line (default 1200).
+        context_lines: Extra lines before/after each match (default 0).
+        max_depth: Maximum recursion depth (default 4).
+
+    Returns:
+        Matching lines formatted as "<filepath>:<lineno>: <text>", or "no matches".
+    """
+    import fnmatch
+
+    try:
+        root = Path(dir_address)
+        if not root.is_dir():
+            return f"ERROR: not a directory: {dir_address}"
+    except Exception as exc:
+        return f"ERROR: {type(exc).__name__}: {exc}"
+
+    q = pattern.lower()
+    hits: list[str] = []
+    files_scanned = 0
+
+    for dirpath, dirnames, filenames in os.walk(root):
+        depth = len(Path(dirpath).relative_to(root).parts)
+        if depth > max_depth:
+            dirnames[:] = []
+            continue
+        dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+
+        for fname in filenames:
+            if not fnmatch.fnmatch(fname, file_glob):
+                continue
+            fpath = Path(dirpath) / fname
+            try:
+                lines = fpath.read_text(encoding="utf-8", errors="replace").splitlines()
+            except Exception:
+                continue
+            files_scanned += 1
+
+            for i, line in enumerate(lines):
+                if q in line.lower():
+                    lo = max(0, i - context_lines)
+                    hi = min(len(lines), i + context_lines + 1)
+                    for j in range(lo, hi):
+                        shown = lines[j][:max_line_chars]
+                        if len(lines[j]) > max_line_chars:
+                            shown += f" ...({len(lines[j]) - max_line_chars} more chars)"
+                        marker = "→" if j == i else " "
+                        hits.append(f"{fpath}:{j + 1}:{marker} {shown}")
+                    if context_lines:
+                        hits.append("")
+                    if len(hits) >= max_matches:
+                        break
+            if len(hits) >= max_matches:
+                break
+        if len(hits) >= max_matches:
+            break
+
+    if not hits:
+        return f"no matches for {pattern!r} in {files_scanned} files under {root}"
+    out = "\n".join(hits).rstrip()
+    if len(hits) >= max_matches:
+        out += f"\n... (capped at {max_matches} matches across {files_scanned} files)"
+    return out
