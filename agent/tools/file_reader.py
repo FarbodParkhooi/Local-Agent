@@ -1,6 +1,7 @@
 from utilities.general_information import General_information as gi
-from pathlib import Path
+from ollama import Client
 import pymupdf, os, json
+from pathlib import Path
 
 DEFAULT_MAX_CHARS = 4500
 
@@ -351,4 +352,43 @@ def recall_summary(N: int = 3) -> str:
     return "\n\n".join(out)
 
 def read_file_smart(file_address: str | Path, wanted_info: str):
-    pass
+    """Read a text file. This tool has no limit
+
+    This tool has no length limit.
+
+    Args:
+        file_address: Path to the file. DO NOT insert directory path, just real file addresses.
+        wanted_info: You insert your wanted information as text, another llm will read your text and
+                     it will return your needed data
+
+    Returns:
+        returns the llm response, which will be answer to your question
+    """
+    try:
+        path = Path(file_address)
+        if not path.is_file():
+            return f"ERROR: not a file: {file_address}"
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return f"ERROR: file not found: {file_address}"
+    except UnicodeDecodeError:
+        try:
+            text = Path(file_address).read_text(encoding="latin-1")
+        except Exception as exc:
+            return f"ERROR: cannot decode {file_address}: {exc}"
+    except Exception as exc:
+        return f"ERROR: {type(exc).__name__}: {exc}"
+    
+    messages = [
+        {"role": "system", "content": gi.SMART_FILE_READER_SOUL},
+        {"role": "user", "content": f"FILE_DATA:\n{text}"},
+    ]
+
+    resp = gi.CLIENT.chat(
+        messages=messages,
+        model=gi.TRANSLATOR_OLLAMA_MODEL[0],
+        options=gi.TRANSLATOR_OLLAMA_MODEL[2],
+        keep_alive=gi.TRANSLATOR_OLLAMA_MODEL[3]
+    )
+    
+    return resp
