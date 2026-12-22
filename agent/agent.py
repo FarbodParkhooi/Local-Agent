@@ -286,8 +286,9 @@ class Agent():
                         result = f"ERROR: {type(exc).__name__}: {exc}"
 
                 result_str = str(result)
-                if len(result_str) > 4000:
-                    result_str = result_str[:4000] + f"\n[... truncated {len(result_str) - 4000} chars]"
+                cap = 6000 if name == "read_file_smart" else 4000
+                if len(result_str) > cap:
+                    result_str = result_str[:cap] + f"\n[... truncated {len(result_str) - cap} chars]"
 
                 if turn_tool_chars + len(result_str) > TURN_TOOL_BUDGET:
                     self.agn_hist.append({

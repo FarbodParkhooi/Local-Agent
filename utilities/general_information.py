@@ -1,14 +1,9 @@
 from agent.classifier.classifier_model import task_classifier_model
 from agent.translator.translator_model import translator_model
-from dataclasses import dataclass, field
 from agent.main_model import agent_model
-from agent.tools.file_reader import *
-from agent.tools.file_writer import *
-from agent.tools.time import *
 from ollama import Client
 from pathlib import Path
 
-@dataclass(frozen=True)
 class General_information:
     # Directories
     BASE_DIR: Path                 = Path(__file__).resolve().parent.parent
@@ -23,9 +18,6 @@ class General_information:
     # Agent
     CHAT_HISTORY: list             = []
     AGENT_MODEL: str               = "qwen3.5:9b"
-    TOOL_LIST: tuple               = (read_file, read_lines, search_file, file_info, list_dir, 
-                                     read_pdf, search_dir, write_file, get_machine_data, recall_summary,
-                                     create_dir, delete_file_or_dir, move_file, get_datetime, read_file_smart)
     CLIENT                         = Client(host="http://localhost:11434")
     # Models
     cls_config                     = task_classifier_model(model_name="qwen2.5:1.5b-instruct")

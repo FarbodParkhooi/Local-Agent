@@ -8,6 +8,11 @@ DEFAULT_MAX_CHARS = 4500
 def read_file(file_address: str | Path, max_chars: int = DEFAULT_MAX_CHARS) -> str:
     """Read a text file (or the beginning of a large one).
 
+    IMPORTANT: read_file inserts up to 4500 chars into context (~1100 tokens).
+    Use read_file_smart instead for any question about the file's contents —
+    only call read_file when you need the raw text (edit, verbatim copy,
+    or the user asked to see the file).
+
     For large files the output is truncated at `max_chars` with a marker
     explaining how to read more. Use `search_file` to locate content or
     `read_lines` to page through the file.
@@ -351,20 +356,33 @@ def recall_summary(N: int = 3) -> str:
 
     return "\n\n".join(out)
 
-def read_file_smart(file_address: str | Path, wanted_info: str, max_chars: int = 10000) -> str:
-    """Read a text file and let a small LLM extract only the information you ask for.
+def _ask_model(messages: list, model: str, options: dict, keep_alive: int | str, think: bool = False) -> str:
+    try:
+        resp = gi.CLIENT.chat(
+            messages=messages,
+            model=model,
+            options=options,
+            keep_alive=keep_alive,
+            think=think
+        )
+    except Exception as exc:
+        return f"ERROR: LLM call failed — {type(exc).__name__}: {exc}"
 
-    Use this when you need to find specific information in a medium-sized file
-    (up to ~10000 chars) without pulling the whole file into your context.
+    return resp.message.content
+
+def read_file_smart(file_address: str | Path, wanted_info: str, think: bool=False) -> str:
+    """Read a text file and let a LLM extract only the information you ask for.
+
+    Use this when you need to find specific information in a medium-sized(or bigger size on think=True) file
+    (up to ~10000 chars on think=False and ~18000 on think=True) without pulling the whole file into your context.
     Much cheaper than read_file for files you only want a summary of.
-
-    IMPORTANT: files larger than max_chars are truncated before the LLM sees
-    them. For huge files, use search_file / read_lines / grep_files instead.
 
     Args:
         file_address: Path to the file. DO NOT insert directory path, just real file addresses.
         wanted_info: What you want from the file (a question or description of the info to extract).
-        max_chars: Maximum file characters to pass to the LLM (default 10000).
+        think: If you set this to True, it will use a much heavyer model and has two results:
+            (a) You can read much bigger files
+            (b) You can do more processes and get longer responses
 
     Returns:
         The LLM's answer to wanted_info, or ERROR if something failed.
@@ -384,44 +402,69 @@ def read_file_smart(file_address: str | Path, wanted_info: str, max_chars: int =
     except Exception as exc:
         return f"ERROR: {type(exc).__name__}: {exc}"
 
-    total = len(text)
-    truncated = False
-    if total > max_chars:
-        text = text[:max_chars]
-        truncated = True
+    if think:
+        total = len(text)
+        truncated = False
+        if total > 18000:
+            text = text[:18000]
+            truncated = True
+    
+        messages = [
+            {"role": "system", "content": gi.SMART_FILE_READER_SOUL.read_text(encoding="utf-8")},
+            {
+                "role": "user",
+                "content": (
+                    f"REQUESTED_INFO: {wanted_info}\n\n"
+                    f"FILE_DATA:\n{text}"
+                ),
+            },
+        ]
 
-    messages = [
-        {"role": "system", "content": gi.SMART_FILE_READER_SOUL},
-        {
-            "role": "user",
-            "content": (
-                f"REQUESTED_INFO: {wanted_info}\n\n"
-                f"FILE_DATA:\n{text}"
-            ),
-        },
-    ]
+        llm_resp = _ask_model(messages, gi.AGENT_OLLAMA_MODEL[0], gi.AGENT_OLLAMA_MODEL[3], gi.AGENT_OLLAMA_MODEL[4], True)
 
-    try:
-        resp = gi.CLIENT.chat(
-            messages=messages,
-            model=gi.TRANSLATOR_OLLAMA_MODEL[0],
-            options=gi.TRANSLATOR_OLLAMA_MODEL[2],
-            keep_alive=gi.TRANSLATOR_OLLAMA_MODEL[3],
-        )
-    except Exception as exc:
-        return f"ERROR: LLM call failed — {type(exc).__name__}: {exc}"
+        resp = (llm_resp or "").strip()
+        if not (resp.message.content or "").strip() and resp.message.thinking:
+            return resp.message.thinking.strip()
 
-    answer = (resp.message.content or "").strip()
-    if not answer:
-        return "ERROR: LLM returned empty response"
+        if truncated:
+            return (
+                f"[NOTE: file was {total} chars; only first 18000 chars were shown to the LLM. "
+                f"Use search_file/read_lines for anything beyond that.]\n\n"
+                f"{resp}"
+            )
+        
+        return resp
+    else:
+        total = len(text)
+        truncated = False
+        if total > 10000:
+            text = text[:10000]
+            truncated = True
+    
+        messages = [
+            {"role": "system", "content": gi.SMART_FILE_READER_SOUL.read_text(encoding="utf-8")},
+            {
+                "role": "user",
+                "content": (
+                    f"REQUESTED_INFO: {wanted_info}\n\n"
+                    f"FILE_DATA:\n{text}"
+                ),
+            },
+        ]
 
-    if truncated:
-        return (
-            f"[NOTE: file was {total} chars; only first {max_chars} chars were shown to the LLM. "
-            f"Use search_file/read_lines for anything beyond that.]\n\n"
-            f"{answer}"
-        )
-    return answer
+        llm_resp = _ask_model(messages, gi.TRANSLATOR_OLLAMA_MODEL[0], gi.TRANSLATOR_OLLAMA_MODEL[2], gi.TRANSLATOR_OLLAMA_MODEL[3])
+
+        answer = (llm_resp or "").strip()
+        if not answer:  return "ERROR: LLM returned empty response"
+
+        if truncated:
+            return (
+                f"[NOTE: file was {total} chars; only first 10000 chars were shown to the LLM. "
+                f"Use search_file/read_lines for anything beyond that.]\n\n"
+                f"{answer}"
+            )
+        
+        return answer
 
 def grep_files(dir_address: str | Path, pattern: str, file_glob: str = "*",
                max_matches: int = 50, max_line_chars: int = 1200,
