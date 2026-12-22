@@ -25,7 +25,7 @@ class General_information:
     AGENT_MODEL: str               = "qwen3.5:9b"
     TOOL_LIST: tuple               = (read_file, read_lines, search_file, file_info, list_dir, 
                                      read_pdf, search_dir, write_file, get_machine_data, recall_summary,
-                                     create_dir, delete_file_or_dir, move_file, get_datetime)
+                                     create_dir, delete_file_or_dir, move_file, get_datetime, read_file_smart)
     CLIENT                         = Client(host="http://localhost:11434")
     # Models
     cls_config                     = task_classifier_model(model_name="qwen2.5:1.5b-instruct")
