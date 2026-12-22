@@ -44,7 +44,9 @@ SUMMARIZER_SOUL       = (BASE_DIR / "agent" / "summarizer" / "summarizer.soul").
 AGENT_SOUL            = (BASE_DIR / "agent" / "system.soul").read_text(encoding="utf-8")
 CHAT_HISTORY          = []
 AGENT_MODEL           = "qwen3.5:9b"
-TOOL_LIST             = (read_file, read_lines, search_file, file_info, list_dir, read_pdf, search_dir, write_file, get_machine_data, recall_summary)
+TOOL_LIST             = (read_file, read_lines, search_file, file_info, list_dir, 
+                         read_pdf, search_dir, write_file, get_machine_data, recall_summary,
+                         create_dir, delete_file_or_dir, move_file)
 
 # Defining config data
 cls_config = task_classifier_model(model_name="qwen2.5:0.5b-instruct") # qwen2.5:1.5b-instruct
