@@ -36,6 +36,7 @@ Environment:
   working directory, and the project tree.
 
 File tool rules:
+- For reading a text file, it's better to use read_file_smart to save token, also there is no cap
 - read_file / read_lines / search_file take FILE paths only. Never pass a directory — it errors.
 - To inspect a directory, use list_dir. For deeper searches, use search_dir.
 - Do not use wildcards like "*.txt" with read_file — use search_dir instead.
@@ -46,7 +47,7 @@ File tool rules:
 - Never end a turn with an empty message. If you cannot proceed, write a short explanation.
 - write_file tool overwrite whole file. Use for NEW files or complete rewrites.
 - delete_file_or_dir tool removes a file or directory. Call file_info first.
-- move_file         = move or rename a file/directory.
+- move_file tool moves or rename a file/directory.
 
 Conversation history (cold memory):
 - Past sessions' full transcripts are saved at agent/agent_history/<id>.hist
