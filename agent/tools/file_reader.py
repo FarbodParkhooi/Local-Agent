@@ -14,7 +14,7 @@ def read_file(file_address: str | Path, max_chars: int = DEFAULT_MAX_CHARS) -> s
 
     Args:
         file_address: Path to the file. DO NOT insert directory path, just real file addresses.
-        max_chars: Maximum characters to return (default 8000).
+        max_chars: Maximum characters to return (default 4500).
     """
     try:
         path = Path(file_address)
@@ -195,7 +195,7 @@ def list_dir(dir_address: str|Path) -> str:
         return f"Unknown error: {exc}"
 
 def read_pdf(file_address: str | Path, start_page: int = 1, end_page: int | None = None,
-             max_chars: int = 8000) -> str:
+             max_chars: int = 4500) -> str:
     """Read a PDF and return its plain text.
 
     Use this for PDF files. For large PDFs, use start_page/end_page to page
@@ -206,7 +206,7 @@ def read_pdf(file_address: str | Path, start_page: int = 1, end_page: int | None
         file_address: Path to the PDF file.
         start_page: First page to read (1-indexed, default 1).
         end_page: Last page to read (1-indexed, inclusive). None = all remaining pages.
-        max_chars: Maximum characters to return (default 8000).
+        max_chars: Maximum characters to return (default 4500).
     """
     try:
         file = pymupdf.open(file_address)
@@ -310,13 +310,23 @@ def get_machine_data() -> str:
     except Exception as exc:
         return f"ERROR: {type(exc).__name__}: {exc}"
 
-def recall_summary(N:int = 3) -> str:
-    """This function reads the last N history summary files
-    
-    Use when you want to recall the general context of your conversation in the past.
+def recall_summary(N: int = 3) -> str:
+    """Recall summaries of the last N previous sessions.
+
+    Each previous session's summary describes what happened in that session:
+    what the user asked, what was done, files touched, unresolved items, and
+    user preferences.
+
+    Use this when the user asks about something from a previous session
+    ("last time", "earlier", "we discussed", "what were we talking about"),
+    or when you need context from before the current session started.
+
+    Do NOT use this for the current session — the current conversation is
+    already in your message history.
 
     Args:
-        N: the number of chat summaries you want to access. (3 means last three chat summaries)
+        N: Number of previous session summaries to return (default 3).
+           Returns the N most recent sessions, newest first.
     """
     if not SUMMARIZER_HISTORY.is_dir():
         return ""

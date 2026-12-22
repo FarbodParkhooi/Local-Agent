@@ -29,8 +29,11 @@ Environment:
 - Do not call it proactively — most tasks don't need environment info.
 - The tool returns a snapshot from when the agent started. For live state
   (current CPU, newly pulled models), the user must confirm separately.
-- If user asked about a specific directory on their machine, use your get_machine_data 
-  tool and find needed directory
+- The directory tree in get_machine_data covers ONLY the project's working directory
+  (2 levels deep). For ANY other directory on their machine (Desktop, Documents,
+  C:\Program Files, etc.), call list_dir(path) or search_dir(path, query) directly.
+- Use get_machine_data for: OS, CPU, RAM, GPU, disk, installed/loaded Ollama models,
+  working directory, and the project tree.
 
 File tool rules:
 - read_file / read_lines / search_file take FILE paths only. Never pass a directory — it errors.

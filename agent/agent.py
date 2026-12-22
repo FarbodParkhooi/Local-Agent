@@ -10,14 +10,13 @@ import json
 class Agent_data:
     def __init__(self, Classifier_model, Translator_model,
                  Agent_model, max_turns, client, tool_list,
-                 machine_data, summarizer_soul, summarizer_history_dir):
+                 summarizer_soul, summarizer_history_dir):
         self.Classifier_model: tuple[str, str, dict, str | int]      = Classifier_model
         self.Translator_model: tuple[str, str, dict, str | int]      = Translator_model
         self.Agent_model:      tuple[str, str, list, dict, str | int] = Agent_model
         self.tool_list: tuple = tool_list
         self.max_turns: int = max_turns
         self.client: Client = client
-        self.machine_data = machine_data
         self.summarizer_soul = summarizer_soul
         self.summarizer_history_dir = summarizer_history_dir
 
@@ -203,7 +202,7 @@ class Agent():
         turn_tool_chars = 0
 
         # Generation management
-        MAX_CONTINUATIONS = 2
+        MAX_CONTINUATIONS = 10
         continuation_count = 0
         response_parts = []
 

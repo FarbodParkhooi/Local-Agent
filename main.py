@@ -43,7 +43,6 @@ TRANSLATOR_SOUL       = (BASE_DIR / "agent" / "translator" / "translator.soul").
 SUMMARIZER_SOUL       = (BASE_DIR / "agent" / "summarizer" / "summarizer.soul").read_text(encoding="utf-8")
 AGENT_SOUL            = (BASE_DIR / "agent" / "system.soul").read_text(encoding="utf-8")
 CHAT_HISTORY          = []
-MACHINE_DATA          = (BASE_DIR / "agent" / "machine.soul").read_text(encoding="utf-8")
 AGENT_MODEL           = "qwen3.5:9b"
 TOOL_LIST             = (read_file, read_lines, search_file, file_info, list_dir, read_pdf, search_dir, write_file, get_machine_data, recall_summary)
 
@@ -61,7 +60,6 @@ agent_data = Agent_data(
     max_turns=20,
     client=client,
     tool_list=TOOL_LIST,
-    machine_data=MACHINE_DATA,
     summarizer_soul=SUMMARIZER_SOUL,
     summarizer_history_dir=SUMMARIZER_HISTORY,
 )
