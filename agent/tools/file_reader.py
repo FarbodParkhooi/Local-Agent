@@ -356,19 +356,18 @@ def recall_summary(N: int = 3) -> str:
 
     return "\n\n".join(out)
 
-def _ask_model(messages: list, model: str, options: dict, keep_alive: int | str, think: bool = False) -> str:
+def _ask_model(messages, model, options, keep_alive, think=False) -> str:
     try:
         resp = gi.CLIENT.chat(
-            messages=messages,
-            model=model,
-            options=options,
-            keep_alive=keep_alive,
-            think=think
+            messages=messages, model=model, options=options,
+            keep_alive=keep_alive, think=think,
         )
     except Exception as exc:
         return f"ERROR: LLM call failed — {type(exc).__name__}: {exc}"
-
-    return resp.message.content
+    content = (resp.message.content or "").strip()
+    if not content and resp.message.thinking:
+        return resp.message.thinking.strip() 
+    return content
 
 def read_file_smart(file_address: str | Path, wanted_info: str, think: bool=False) -> str:
     """Read a text file and let a LLM extract only the information you ask for.
@@ -408,32 +407,20 @@ def read_file_smart(file_address: str | Path, wanted_info: str, think: bool=Fals
         if total > 18000:
             text = text[:18000]
             truncated = True
-    
-        messages = [
+
+        messages = [ 
             {"role": "system", "content": gi.SMART_FILE_READER_SOUL.read_text(encoding="utf-8")},
-            {
-                "role": "user",
-                "content": (
-                    f"REQUESTED_INFO: {wanted_info}\n\n"
-                    f"FILE_DATA:\n{text}"
-                ),
-            },
+            {"role": "user", "content": f"REQUESTED_INFO: {wanted_info}\n\nFILE_DATA:\n{text}"},
         ]
-
-        llm_resp = _ask_model(messages, gi.AGENT_OLLAMA_MODEL[0], gi.AGENT_OLLAMA_MODEL[3], gi.AGENT_OLLAMA_MODEL[4], True)
-
-        resp = (llm_resp or "").strip()
-        if not (resp.message.content or "").strip() and resp.message.thinking:
-            return resp.message.thinking.strip()
-
-        if truncated:
-            return (
-                f"[NOTE: file was {total} chars; only first 18000 chars were shown to the LLM. "
-                f"Use search_file/read_lines for anything beyond that.]\n\n"
-                f"{resp}"
-            )
+        answer = (_ask_model(messages, gi.AGENT_OLLAMA_MODEL[0], gi.AGENT_OLLAMA_MODEL[3], gi.AGENT_OLLAMA_MODEL[4], True) or "").strip()
         
-        return resp
+        if not answer:
+            return "ERROR: LLM returned empty response"
+        if truncated:
+            return (f"[NOTE: file was {total} chars; only first 18000 chars were shown to the LLM. "
+                    f"Use search_file/read_lines for anything beyond that.]\n\n{answer}")
+        
+        return answer
     else:
         total = len(text)
         truncated = False
