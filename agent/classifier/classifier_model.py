@@ -29,9 +29,9 @@ class task_classifier_model:
         "top_k" : 20,   "repeat_penalty" : 1.0,
         "repeat_last_n" : 64, "num_ctx" : 1024,
         "num_predict" : 128,       "seed": 100,
-        "num_keep" : 0,       "num_gpu" : "2m",
+        "num_keep" : 0,         "num_gpu" : -1,
     })
-    keep_alive:str|int = -1  # Always on 
+    keep_alive:str|int = "2m"  
     response_format: dict = field(
         default_factory=Classification.model_json_schema,
         repr=False,

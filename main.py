@@ -4,6 +4,7 @@ from agent.agent import Agent, Agent_data
 from utilities.spinner import Spinner
 from agent.tools.file_reader import *
 from agent.tools.file_writer import *
+from agent.tools.calculator import *
 from utilities import begin_agent
 from colorama import init, Fore
 from agent.tools.time import *
@@ -34,7 +35,8 @@ print(f"{Fore.GREEN} [+] Updated your machine data")
 # Tools
 TOOL_LIST: tuple = (read_file, read_lines, search_file, file_info, list_dir, grep_files,
                     read_pdf, search_dir, write_file, get_machine_data, recall_summary,
-                    create_dir, delete_file_or_dir, move_file, get_datetime, read_file_smart)
+                    create_dir, delete_file_or_dir, move_file, get_datetime, read_file_smart,
+                    calculate)
 
 # Default values
 def load_history(path: Path) -> list[dict]:
