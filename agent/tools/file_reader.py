@@ -1,4 +1,3 @@
-from utilities.general_information import General_information as gi
 from ollama import Client
 import pymupdf, os, json
 from pathlib import Path
@@ -310,6 +309,7 @@ def get_machine_data() -> str:
     agent started, not current live state.
     """
     try:
+        from utilities.general_information import General_information as gi
         return gi.MACHINE_DATA.read_text(encoding="utf-8")
     except Exception as exc:
         return f"ERROR: {type(exc).__name__}: {exc}"
@@ -332,6 +332,7 @@ def recall_summary(N: int = 3) -> str:
         N: Number of previous session summaries to return (default 3).
            Returns the N most recent sessions, newest first.
     """
+    from utilities.general_information import General_information as gi
     files = sorted(gi.SUMMARIZER_HISTORY_DIR.glob("*.json"))[-N:]
     out = []
 
@@ -357,6 +358,7 @@ def recall_summary(N: int = 3) -> str:
     return "\n\n".join(out)
 
 def _ask_model(messages, model, options, keep_alive, think=False) -> str:
+    from utilities.general_information import General_information as gi
     try:
         resp = gi.CLIENT.chat(
             messages=messages, model=model, options=options,
@@ -386,6 +388,7 @@ def read_file_smart(file_address: str | Path, wanted_info: str, think: bool=Fals
     Returns:
         The LLM's answer to wanted_info, or ERROR if something failed.
     """
+    from utilities.general_information import General_information as gi
     try:
         path = Path(file_address)
         if not path.is_file():
