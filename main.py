@@ -2,12 +2,8 @@
 from utilities.general_information import General_information as gi
 from agent.agent import Agent, Agent_data
 from utilities.spinner import Spinner
-from agent.tools.file_reader import *
-from agent.tools.file_writer import *
-from agent.tools.calculator import *
 from utilities import begin_agent
 from colorama import init, Fore
-from agent.tools.time import *
 from datetime import datetime
 from pathlib import Path
 import json, sys
@@ -32,12 +28,6 @@ else:                    print(f"{Fore.GREEN} [+] {hist_details}")
 begin_agent.add_machine_data()
 print(f"{Fore.GREEN} [+] Updated your machine data")
 
-# Tools
-TOOL_LIST: tuple = (read_file, read_lines, search_file, file_info, list_dir, grep_files,
-                    read_pdf, search_dir, write_file, get_machine_data, recall_summary,
-                    create_dir, delete_file_or_dir, move_file, get_datetime, read_file_smart,
-                    calculate)
-
 # Default values
 def load_history(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -49,7 +39,6 @@ agent_data = Agent_data(
     Agent_model=gi.AGENT_OLLAMA_MODEL,
     max_turns=20,
     client=gi.CLIENT,
-    tool_list=TOOL_LIST,
     summarizer_soul=gi.SUMMARIZER_SOUL.read_text(encoding="utf-8"),
     summarizer_history_dir=gi.SUMMARIZER_HISTORY_DIR,
 )

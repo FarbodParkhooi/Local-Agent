@@ -1,11 +1,16 @@
+
 from dataclasses import dataclass, field
-from pydantic import BaseModel, Field
+from agent.tools.file_reader import *
+from agent.tools.file_writer import *
+from agent.tools.calculator import *
+from pydantic import BaseModel
+from agent.tools.time import *
 from typing import Literal
 
 class Classification(BaseModel):
     mode: Literal["normal", "thinking"]
     level: Literal["factual", "precise", "balanced", "creative", "experimental"]
-    reason: str = Field(max_length=120) 
+    tool_groups: list[Literal["read", "write", "system", "memory", "math", "time", "all"]]
 
 LEVEL_TO_TEMP: dict[str, float] = {
     "factual":      0.0,   # math, code, extraction, translation, facts
@@ -13,6 +18,24 @@ LEVEL_TO_TEMP: dict[str, float] = {
     "balanced":     0.6,   # general chat, explanations
     "creative":     0.85,  # writing, brainstorming, metaphors
     "experimental": 1.0,   # poetry, absurdist, very free-form
+}
+
+_READ  = [read_file, read_lines, search_file, file_info, list_dir,
+          read_pdf, search_dir, grep_files, read_file_smart]
+_WRITE = [write_file, create_dir, delete_file_or_dir, move_file]
+_SYS   = [get_machine_data]
+_MEM   = [recall_summary]
+_MATH  = [calculate]
+_TIME  = [get_datetime]
+
+TOOL_GROUPS: dict[str, list] = {
+    "read":   _READ,
+    "write":  _WRITE,
+    "system": _SYS,
+    "memory": _MEM,
+    "math":   _MATH,
+    "time":   _TIME,
+    "all":    _READ + _WRITE + _SYS + _MEM + _MATH + _TIME,
 }
 
 @dataclass(frozen=True)

@@ -1,4 +1,4 @@
-from agent.classifier.classifier_model import Classification, LEVEL_TO_TEMP
+from agent.classifier.classifier_model import *
 from agent.summarizer.summarizer import SessionSummary
 from datetime import datetime
 from typing import Literal
@@ -9,12 +9,11 @@ import json
 
 class Agent_data:
     def __init__(self, Classifier_model, Translator_model,
-                 Agent_model, max_turns, client, tool_list,
+                 Agent_model, max_turns, client,
                  summarizer_soul, summarizer_history_dir):
         self.Classifier_model: tuple[str, str, dict, str | int]      = Classifier_model
         self.Translator_model: tuple[str, str, dict, str | int]      = Translator_model
         self.Agent_model:      tuple[str, str, list, dict, str | int] = Agent_model
-        self.tool_list: tuple = tool_list
         self.max_turns: int = max_turns
         self.client: Client = client
         self.summarizer_soul = summarizer_soul
@@ -23,12 +22,11 @@ class Agent_data:
 
 class Agent():
     def __init__(self, data: Agent_data):
-        self._tool_registry = {fn.__name__: fn for fn in data.tool_list}
+        self._tool_registry = {fn.__name__: fn for fn in TOOL_GROUPS["all"]}
         self.Classifier_model = data.Classifier_model
         self.Translator_model = data.Translator_model
         self.Agent_model = data.Agent_model
         self.max_turns = data.max_turns
-        self.tool_list = data.tool_list
         self.client = data.client
         self.summarizer_soul = data.summarizer_soul
         self.summarizer_history_dir = data.summarizer_history_dir
@@ -88,9 +86,9 @@ class Agent():
             return Classification.model_validate_json(raw)
         except Exception:
             return Classification(
-                reason="fallback: classifier output invalid",
                 mode="normal",
                 level="balanced",
+                tool_groups=["all"],
             )
 
     def _translate(self, text: str) -> str:
@@ -168,6 +166,22 @@ class Agent():
         path.write_text(summary.model_dump_json(indent=2), encoding="utf-8")
         return path
 
+    def _resolve_tools(self, groups: list[str]) -> list:
+        """Flatten classifier's tool_groups into a list of tool callables."""
+        if not groups:
+            return []
+        if "all" in groups:
+            return [fn for fn in TOOL_GROUPS["all"] if fn.__name__ in self._tool_registry]
+        seen = set()
+        out = []
+        for g in groups:
+            for fn in TOOL_GROUPS.get(g, []):
+                name = fn.__name__
+                if name not in seen and name in self._tool_registry:
+                    seen.add(name)
+                    out.append(fn)
+        return out
+
     def run(self, user_input: str, on_chunk=None, on_status=None) -> str:
         force_think   = "/think"   in user_input
         force_nothink = "/nothink" in user_input
@@ -195,6 +209,7 @@ class Agent():
             text = self._translate(user_input)
 
         temperature = LEVEL_TO_TEMP[classification.level]
+        tools = self._resolve_tools(classification.tool_groups)
         agent_options = {**self.Agent_model[3], "temperature": temperature}
         self.agn_hist.append({"role": "user", "content": text})
 
@@ -216,7 +231,7 @@ class Agent():
                     options=agent_options,
                     keep_alive=self.Agent_model[4],
                     think=use_thinking,
-                    tools=self.tool_list,
+                    tools=tools or None,
                     stream=True,
                 )
                 for chunk in stream:
@@ -241,7 +256,7 @@ class Agent():
                     options=agent_options,
                     keep_alive=self.Agent_model[4],
                     think=use_thinking,
-                    tools=self.tool_list,
+                    tools=tools or None
                 )
                 msg = agn_model.message
                 accumulated_content = msg.content or ""
