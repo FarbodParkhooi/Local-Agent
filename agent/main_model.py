@@ -6,7 +6,7 @@ class agent_model:
 
     options: dict = field(default_factory=lambda: {
         # Generation
-        "num_predict": 4096,
+        "num_predict": 8192,
         "temperature": 0.7,
         "top_p": 0.9,
         "top_k": 40,

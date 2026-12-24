@@ -229,6 +229,11 @@ class Agent():
 
                     if chunk.message.tool_calls:
                         accumulated_tool_calls.extend(chunk.message.tool_calls)
+
+                    if chunk.done:
+                        print(f"\n[stats] prompt={chunk.prompt_eval_count}/{agent_options.get('num_ctx', 8192)} "
+                            f"gen={chunk.eval_count}/{agent_options.get('num_predict', 4096)} "
+                            f"reason={chunk.done_reason}")
             else:
                 agn_model = self.client.chat(
                     messages=self.agn_hist,
