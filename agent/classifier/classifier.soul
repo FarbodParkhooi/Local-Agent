@@ -25,6 +25,7 @@ TOOL_GROUPS — which tool groups the agent may need:
 - ["memory"]   : recall previous session summaries
 - ["math"]     : calculations, formulas, arithmetic
 - ["time"]     : current date or time
+- ["terminal"] : explicitly run an operating-system command in a shell
 - ["all"]      : everything — use when UNSURE or when the task touches
                  multiple domains (e.g. "read a file, calculate from it, save
                  the result")
@@ -36,6 +37,8 @@ Tool selection is based only on the user's message. Be conservative:
   "how are you?".
 - Do not select "write" unless the user clearly asks to create, edit, overwrite,
   delete, rename, move, or save a file or directory.
+- Select "terminal" only when the user explicitly asks to run or execute a
+  shell, terminal, PowerShell, CMD, or command-line command.
 - A request to answer, explain, brainstorm, translate, or chat never needs tools.
 - Never infer a file operation from a greeting, a question, or the word "write"
   when it means compose text.
