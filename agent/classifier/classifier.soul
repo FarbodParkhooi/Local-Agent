@@ -31,6 +31,15 @@ TOOL_GROUPS — which tool groups the agent may need:
 - You may return multiple groups: e.g. ["read", "write"] for "fix this file".
 - When in doubt: ["all"].
 
+Tool selection is based only on the user's message. Be conservative:
+- Greetings and small talk when we dont need to use any tool always use []: "hi", "hello", "hey", "good morning",
+  "how are you?".
+- Do not select "write" unless the user clearly asks to create, edit, overwrite,
+  delete, rename, move, or save a file or directory.
+- A request to answer, explain, brainstorm, translate, or chat never needs tools.
+- Never infer a file operation from a greeting, a question, or the word "write"
+  when it means compose text.
+
 Rules:
 1. Pick exactly ONE mode.
 2. Pick exactly ONE level.

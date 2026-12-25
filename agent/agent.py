@@ -213,6 +213,8 @@ class Agent():
         agent_options = {**self.Agent_model[3], "temperature": temperature}
         self.agn_hist.append({"role": "user", "content": text})
 
+        print(f"[TOOLS] {classification.tool_groups}")
+
         TURN_TOOL_BUDGET = 8000
         turn_tool_chars = 0
 

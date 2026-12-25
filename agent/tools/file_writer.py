@@ -54,7 +54,6 @@ def delete_file_or_dir(file_address: str | Path, recursive: bool = False) -> str
     except Exception as exc:
         return f"ERROR: {type(exc).__name__}: {exc}"
 
-
 def create_dir(dir_address: str | Path) -> str:
     """Create a directory (and any missing parent directories).
 
