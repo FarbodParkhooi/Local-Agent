@@ -1,4 +1,3 @@
-from ollama import Client
 import pymupdf, os, json
 from pathlib import Path
 
