@@ -22,15 +22,15 @@ LEVEL_TO_TEMP: dict[str, float] = {
     "experimental": 1.0,   # poetry, absurdist, very free-form
 }
 
-_READ  = [read_file, read_lines, search_file, file_info, list_dir,
-          read_pdf, search_dir, grep_files, read_file_smart]
-_WRITE = [write_file, create_dir, delete_file_or_dir, move_file]
-_SYS   = [get_machine_data]
-_MEM   = [recall_summary]
-_MATH  = [calculate]
-_TIME  = [get_datetime]
-_TERMINAL = [terminal]
-_WEB = [search_web_text]
+_READ      = [read_file, read_lines, search_file, file_info, list_dir,
+              read_pdf, search_dir, grep_files, read_file_smart]
+_WRITE     = [write_file, create_dir, delete_file_or_dir, move_file]
+_SYS       = [get_machine_data]
+_MEM       = [recall_summary]
+_MATH      = [calculate]
+_TIME      = [get_datetime]
+_TERMINAL  = [terminal]
+_WEB       = [search_web_text, read_webpage, get_response]
 
 TOOL_GROUPS: dict[str, list] = {
     "read":   _READ,

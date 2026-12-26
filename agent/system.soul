@@ -110,3 +110,6 @@ Web tools:
   when you were unsure about some information. it just returns a list of websites and
   their description(optional)
   Be careful: webistes' descriptions may be too long, so for small checks use block_dec=True
+- You can search deeper by reading a webpage data, use tool "read_webpage". But ALWAYS pass an
+  existing website url or you will get error
+- You can check if a website is up on the user's network by using "get_response" tool
