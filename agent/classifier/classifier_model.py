@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 from agent.tools.file_reader import *
 from agent.tools.file_writer import *
+from agent.tools.web_search import *
 from agent.tools.calculator import *
 from pydantic import BaseModel
 from agent.tools.time import *
@@ -11,7 +12,7 @@ from typing import Literal
 class Classification(BaseModel):
     mode: Literal["normal", "thinking"]
     level: Literal["factual", "precise", "balanced", "creative", "experimental"]
-    tool_groups: list[Literal["read", "write", "system", "memory", "math", "time", "terminal", "all"]]
+    tool_groups: list[Literal["read", "write", "system", "memory", "math", "time", "terminal", "web", "all"]]
 
 LEVEL_TO_TEMP: dict[str, float] = {
     "factual":      0.0,   # math, code, extraction, translation, facts
@@ -29,6 +30,7 @@ _MEM   = [recall_summary]
 _MATH  = [calculate]
 _TIME  = [get_datetime]
 _TERMINAL = [terminal]
+_WEB = [search_web_text]
 
 TOOL_GROUPS: dict[str, list] = {
     "read":   _READ,
@@ -38,7 +40,8 @@ TOOL_GROUPS: dict[str, list] = {
     "math":   _MATH,
     "time":   _TIME,
     "terminal": _TERMINAL,
-    "all":    _READ + _WRITE + _SYS + _MEM + _MATH + _TIME + _TERMINAL,
+    "web": _WEB,
+    "all":    _READ + _WRITE + _SYS + _MEM + _MATH + _TIME + _TERMINAL + _WEB,
 }
 
 @dataclass(frozen=True)

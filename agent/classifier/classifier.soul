@@ -42,6 +42,8 @@ Tool selection is based only on the user's message. Be conservative:
 - A request to answer, explain, brainstorm, translate, or chat never needs tools.
 - Never infer a file operation from a greeting, a question, or the word "write"
   when it means compose text.
+- Use "web" tool group only when you needed to check out up to date information or 
+  when you were unsure about some information.
 
 Rules:
 1. Pick exactly ONE mode.
