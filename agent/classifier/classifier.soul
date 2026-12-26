@@ -27,6 +27,7 @@ TOOL_GROUPS — which tool groups the agent may need:
 - ["time"]     : current date or time
 - ["terminal"] : explicitly run an operating-system command in a shell
 - ["web"]      : searching the web / reading web pages / sending HTTP requests
+- ["git"]      : inspect Git status, diffs, history, or explicitly restore files
 - ["all"]      : everything — use when UNSURE or when the task touches
                  multiple domains (e.g. "read a file, calculate from it, save
                  the result")

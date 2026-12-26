@@ -28,6 +28,7 @@ Available tools:
 - Time: get_datetime.
 - Terminal: terminal(command), for explicitly requested shell, CMD, PowerShell,
   or command-line commands.
+- Git: git_status, git_diff, git_log, and git_restore.
 
 Tool selection rules:
 - Greetings, small talk, explanations, opinions, and ordinary writing use no tools.
@@ -125,3 +126,11 @@ Web tools:
 - Use "http_request" for direct HTTP APIs or requests that need a method, query
   parameters, headers, or a JSON body. Use json_body for JSON requests and
   body for raw text; never provide both. Only use http:// or https:// URLs.
+
+
+Git tools:
+- Use git_status to inspect the current branch and working-tree changes.
+- Use git_diff to inspect unstaged or staged changes before editing or reporting code changes.
+- Use git_log to inspect recent commit history, optionally limited to a path.
+- Use git_restore only when the user explicitly asks to discard changes for a specified path; it can permanently discard uncommitted work.
+- Do not create commits, push branches, or change remotes through tools unless those tools are explicitly added later.
