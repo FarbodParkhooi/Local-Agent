@@ -10,7 +10,7 @@ class General_information:
     CLASSIFIER_SOUL:  Path         = (BASE_DIR / "agent" / "classifier" / "classifier.soul")
     TRANSLATOR_SOUL:  Path         = (BASE_DIR / "agent" / "translator" / "translator.soul")
     SUMMARIZER_SOUL:  Path         = (BASE_DIR / "agent" / "summarizer" / "summarizer.soul")
-    AGENT_SOUL: Path               = (BASE_DIR / "agent" / "system.soul")
+    AGENT_SOUL: Path               = (BASE_DIR / "agent" / "agent.soul")
     SUMMARIZER_HISTORY_DIR: Path   = (BASE_DIR / "agent" / "summarizer" / "summarizer_history")
     MACHINE_DATA: Path             = (BASE_DIR / "agent" / "machine.soul")
     AGENT_HISTORY: Path            = (BASE_DIR / "agent" / "agent_history")
