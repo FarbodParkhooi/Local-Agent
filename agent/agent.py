@@ -1,5 +1,6 @@
-from agent.classifier.classifier_model import *
+from utilities.general_information import General_information as gi
 from agent.summarizer.summarizer import SessionSummary
+from agent.classifier.classifier_model import *
 from datetime import datetime
 from typing import Literal
 from ollama import Client
@@ -215,7 +216,6 @@ class Agent():
 
         print(f"[TOOLS] {classification.tool_groups}")
 
-        TURN_TOOL_BUDGET = 8000
         turn_tool_chars = 0
 
         for _ in range(self.max_turns):
@@ -312,7 +312,7 @@ class Agent():
                 if len(result_str) > cap:
                     result_str = result_str[:cap] + f"\n[... truncated {len(result_str) - cap} chars]"
 
-                if turn_tool_chars + len(result_str) > TURN_TOOL_BUDGET:
+                if turn_tool_chars + len(result_str) > gi.TURN_TOOL_BUDGET:
                     self.agn_hist.append({
                         "role": "tool",
                         "tool_name": name,

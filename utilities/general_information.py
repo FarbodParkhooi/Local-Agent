@@ -26,3 +26,5 @@ class General_information:
     CLASSIFIER_OLLAMA_MODEL: tuple = (cls_config.model_name, CLASSIFIER_SOUL.read_text(encoding="utf-8"), cls_config.options, cls_config.keep_alive)
     TRANSLATOR_OLLAMA_MODEL: tuple = (trn_config.model_name, TRANSLATOR_SOUL.read_text(encoding="utf-8"), trn_config.options, trn_config.keep_alive)
     AGENT_OLLAMA_MODEL: tuple      = (AGENT_MODEL, AGENT_SOUL.read_text(encoding="utf-8"), CHAT_HISTORY, agt_config.options, agt_config.keep_alive)
+    # Agent running 
+    TURN_TOOL_BUDGET: int = 8000
