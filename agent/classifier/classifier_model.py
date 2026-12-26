@@ -2,7 +2,7 @@
 from dataclasses import dataclass, field
 from agent.tools.file_reader import *
 from agent.tools.file_writer import *
-from agent.tools.web_search import *
+from agent.tools.web import *
 from agent.tools.calculator import *
 from pydantic import BaseModel
 from agent.tools.time import *
