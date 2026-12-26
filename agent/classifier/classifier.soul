@@ -49,8 +49,7 @@ Tool selection is based only on the user's message. Be conservative:
 - Use "web" for ANY remote internet operation: searching, reading a webpage, calling an
   HTTP/API endpoint, downloading an image or file, or checking a URL.
 - A request to download something from the internet and save it locally requires
-  ["web", "write"]. For example, "download an image to my Desktop" must select
-  ["web", "write"] so the agent can use download_file and create the destination.
+  ["web", "write"] at least.
 - Select "web" even when the user does not provide a URL and the agent must search
   for a suitable remote resource first.
 
