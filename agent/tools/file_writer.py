@@ -1,3 +1,5 @@
+import csv
+import json
 from pathlib import Path
 import shutil
 
@@ -21,6 +23,88 @@ def write_file(file_address:str|Path, data:str) -> str:
 
     except Exception as exc:
         return f"FILE_WRITER_FAILED: {exc}"
+
+
+def write_json(file_address: str | Path, data, indent: int = 2) -> str:
+    """Write a JSON-serializable value to a UTF-8 JSON file.
+
+    If ``data`` is a string, it must contain valid JSON and is parsed before
+    writing. Existing files are overwritten completely.
+
+    Args:
+        file_address: Path to the JSON file. Parent directories are created automatically.
+        data: JSON-serializable value, or a string containing valid JSON.
+        indent: Number of spaces used for pretty-printing (default 2).
+
+    Returns:
+        "OK: wrote JSON to <path>" on success, or an error message.
+    """
+    try:
+        path = Path(file_address)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(data, str):
+            try:
+                data = json.loads(data)
+            except json.JSONDecodeError as exc:
+                return f"ERROR: data is not valid JSON: {exc}"
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=indent) + "\n", encoding="utf-8")
+        return f"OK: wrote JSON to {path}"
+    except Exception as exc:
+        return f"ERROR: {type(exc).__name__}: {exc}"
+
+
+def write_csv(file_address: str | Path, data, fieldnames: list[str] | str | None = None) -> str:
+    """Write CSV rows from a list of dictionaries or lists.
+
+    ``data`` may be a Python list or a JSON string containing one. For mapping
+    rows, headers are inferred unless ``fieldnames`` is supplied.
+
+    Args:
+        file_address: Path to the CSV file. Parent directories are created automatically.
+        data: Non-empty list of row dictionaries or row lists, or a JSON string containing one.
+        fieldnames: CSV headers. Required when ``data`` contains row lists; optional for dictionaries.
+
+    Returns:
+        "OK: wrote <count> CSV rows to <path>" on success, or an error message.
+    """
+    try:
+        if isinstance(data, str):
+            try:
+                data = json.loads(data)
+            except json.JSONDecodeError as exc:
+                return f"ERROR: data is not valid JSON: {exc}"
+        if not isinstance(data, list) or not data:
+            return "ERROR: data must be a non-empty list of row objects or lists"
+        if isinstance(fieldnames, str):
+            fieldnames = [item.strip() for item in fieldnames.split(",") if item.strip()]
+
+        first = data[0]
+        if isinstance(first, dict):
+            headers = list(fieldnames or [])
+            for row in data:
+                if not isinstance(row, dict):
+                    return "ERROR: all rows must have the same shape"
+                for key in row:
+                    if key not in headers:
+                        headers.append(key)
+            rows = data
+        elif isinstance(first, (list, tuple)):
+            if fieldnames is None:
+                return "ERROR: fieldnames are required when data rows are lists"
+            headers = list(fieldnames)
+            rows = [dict(zip(headers, row)) for row in data]
+        else:
+            return "ERROR: rows must be objects or lists"
+
+        path = Path(file_address)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=headers, extrasaction="ignore")
+            writer.writeheader()
+            writer.writerows(rows)
+        return f"OK: wrote {len(rows)} CSV rows to {path}"
+    except Exception as exc:
+        return f"ERROR: {type(exc).__name__}: {exc}"
 
 def delete_file_or_dir(file_address: str | Path, recursive: bool = False) -> str:
     """Delete a file or directory.

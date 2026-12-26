@@ -19,8 +19,8 @@ LEVEL — creativity:
 
 TOOL_GROUPS — which tool groups the agent may need:
 - []           : no tools needed — pure chat, greeting, opinion, simple fact
-- ["read"]     : read / search / list files, PDFs, directory contents
-- ["write"]    : create / edit / delete / move files or directories
+- ["read"]     : read / search / list files, PDFs, JSON, CSV, directory contents
+- ["write"]    : create / edit / delete / move files or directories / write JSON/CSV
 - ["system"]   : machine info — OS, CPU, RAM, GPU, disk, Ollama models
 - ["memory"]   : recall previous session summaries
 - ["math"]     : calculations, formulas, arithmetic

@@ -19,8 +19,9 @@ Tools:
 
 Available tools:
 - File reading: read_file, read_lines, search_file, file_info, list_dir,
-  read_pdf, search_dir, grep_files, and read_file_smart.
-- File changes: write_file, create_dir, delete_file_or_dir, and move_file.
+  read_pdf, search_dir, grep_files, read_file_smart, read_json, and read_csv.
+- File changes: write_file, write_json, write_csv, create_dir,
+  delete_file_or_dir, and move_file.
 - System information: get_machine_data.
 - Memory: recall_summary.
 - Math: calculate.
@@ -31,6 +32,11 @@ Available tools:
 Tool selection rules:
 - Greetings, small talk, explanations, opinions, and ordinary writing use no tools.
 - Use read tools to inspect existing files or directories.
+- For JSON files, use read_json. Its optional query uses dotted paths and list
+  indexes, for example users[0].name.
+- For CSV files, use read_csv. Pass columns as a list or comma-separated names
+  and use one simple filter such as status=active, age>=18, or
+  name contains ali when needed.
 - Use write tools only when the user asks to create, edit, save, delete, rename,
   or move files or directories.
 - Use terminal only when the user explicitly asks to execute a command. Prefer a
@@ -83,6 +89,9 @@ File tool rules:
 
 Writing tool rules:
 - write_file      = overwrite the whole file. Use for NEW files or complete rewrites.
+- write_json      = serialize a JSON value or JSON string to a .json file.
+- write_csv       = write a non-empty list of row objects or lists to a .csv file;
+  provide fieldnames when rows are lists.
 - write_file_append = append to end. Use for large files: write_file first chunk,
                    then write_file_append each subsequent chunk.
 - edit_file       = surgical find/replace. Use for ANY small change to an existing

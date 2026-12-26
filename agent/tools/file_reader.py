@@ -1,7 +1,166 @@
+import csv
+import operator
+import re
 import pymupdf, os, json
 from pathlib import Path
 
 DEFAULT_MAX_CHARS = 4500
+
+
+def _json_query_parts(query: str) -> list[str | int]:
+    """Convert a dotted JSON query such as ``users[0].name`` to path parts."""
+    parts: list[str | int] = []
+    pattern = re.compile(r"[^.\[\]]+|\[(\d+|[^\]]+)\]")
+    for match in pattern.finditer(query.strip()):
+        value = match.group(1) or match.group(0)
+        value = value.strip("[]")
+        if value.isdigit():
+            parts.append(int(value))
+        else:
+            parts.append(value.strip("'\""))
+    return parts
+
+
+def read_json(path: str | Path, query: str = "", max_chars: int = DEFAULT_MAX_CHARS) -> str:
+    """Read a JSON file and optionally return one nested value.
+
+    Use dotted paths with zero-based list indexes for ``query``, for example
+    ``users[0].name`` or ``settings.theme``. Leave ``query`` empty to return
+    the complete document. Output is capped at ``max_chars``.
+
+    Args:
+        path: Path to the JSON file. DO NOT insert a directory path without a filename.
+        query: Optional dotted path into the JSON data, such as ``users[0].name``.
+        max_chars: Maximum number of characters to return (default 4500).
+
+    Returns:
+        The complete JSON document or the value selected by ``query``.
+    """
+    file_path = Path(path)
+    if not file_path.is_file():
+        return f"ERROR: not a file: {path}"
+    try:
+        with file_path.open("r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except json.JSONDecodeError as exc:
+        return f"ERROR: invalid JSON in {path}: {exc}"
+    except UnicodeDecodeError:
+        return f"ERROR: cannot decode JSON file as UTF-8: {path}"
+    except Exception as exc:
+        return f"ERROR: {type(exc).__name__}: {exc}"
+
+    if query and query.strip():
+        current = data
+        try:
+            for part in _json_query_parts(query):
+                if isinstance(part, int):
+                    current = current[part]
+                else:
+                    current = current[part]
+        except (KeyError, IndexError, TypeError):
+            return f"ERROR: query path not found: {query}"
+        data = current
+
+    output = json.dumps(data, ensure_ascii=False, indent=2, default=str)
+    if len(output) > max_chars:
+        return output[:max_chars] + f"\n[TRUNCATED: shown {max_chars} of {len(output)} chars]"
+    return output
+
+
+def _csv_value(value: str):
+    """Coerce common CSV scalar values for useful filter comparisons."""
+    text = value.strip()
+    if text.lower() in {"true", "false"}:
+        return text.lower() == "true"
+    if text.lower() in {"null", "none"}:
+        return None
+    try:
+        return float(text) if "." in text else int(text)
+    except ValueError:
+        return text
+
+
+def _csv_matches(row: dict[str, str], expression: str) -> bool:
+    """Evaluate one simple CSV filter: column=value, !=, >, >=, <, <=, contains."""
+    match = re.fullmatch(r"\s*([\w .-]+?)\s*(contains|==|!=|>=|<=|=|>|<)\s*(.*?)\s*", expression)
+    if not match:
+        raise ValueError("filter must look like column=value, column!=value, or column contains value")
+    column, operation, expected_text = match.groups()
+    if column not in row:
+        raise KeyError(column)
+    actual_text = row.get(column, "")
+    expected = _csv_value(expected_text.strip("'\""))
+    actual = _csv_value(actual_text)
+    if operation == "contains":
+        return expected_text.strip("'\"").lower() in actual_text.lower()
+    if operation == "=":
+        operation = "=="
+    comparisons = {"==": operator.eq, "!=": operator.ne, ">": operator.gt,
+                   ">=": operator.ge, "<": operator.lt, "<=": operator.le}
+    try:
+        return comparisons[operation](actual, expected)
+    except TypeError:
+        return comparisons[operation](actual_text, str(expected))
+
+
+def read_csv(path: str | Path, columns: list[str] | str | None = None,
+             filter: str = "", max_rows: int = 100, max_chars: int = DEFAULT_MAX_CHARS) -> str:
+    """Read a CSV file as JSON records, optionally selecting and filtering rows.
+
+    ``columns`` may be a list or a comma-separated string. ``filter`` supports
+    one expression such as ``status=active``, ``age>=18``, or ``name contains ali``.
+
+    Args:
+        path: Path to the CSV file. DO NOT insert a directory path without a filename.
+        columns: Column names to return, as a list or comma-separated string. None returns all columns.
+        filter: One simple row filter, such as ``status=active`` or ``age>=18``.
+        max_rows: Maximum number of matching rows to return (default 100).
+        max_chars: Maximum number of characters to return (default 4500).
+
+    Returns:
+        Matching CSV rows formatted as JSON records.
+    """
+    file_path = Path(path)
+    if not file_path.is_file():
+        return f"ERROR: not a file: {path}"
+    try:
+        with file_path.open("r", encoding="utf-8-sig", newline="") as handle:
+            reader = csv.DictReader(handle)
+            if not reader.fieldnames:
+                return "ERROR: CSV has no header row"
+            selected = columns
+            if isinstance(selected, str):
+                selected = [item.strip() for item in selected.split(",") if item.strip()]
+            if selected:
+                missing = [name for name in selected if name not in reader.fieldnames]
+                if missing:
+                    return f"ERROR: columns not found: {', '.join(missing)}"
+
+            rows = []
+            for row in reader:
+                if filter:
+                    try:
+                        if not _csv_matches(row, filter):
+                            continue
+                    except KeyError as exc:
+                        return f"ERROR: filter column not found: {exc.args[0]}"
+                    except ValueError as exc:
+                        return f"ERROR: invalid CSV filter: {exc}"
+                rows.append({name: row.get(name, "") for name in selected} if selected
+                            else dict(row))
+                if len(rows) >= max_rows:
+                    break
+    except UnicodeDecodeError:
+        return f"ERROR: cannot decode CSV file as UTF-8: {path}"
+    except Exception as exc:
+        return f"ERROR: {type(exc).__name__}: {exc}"
+
+    output = json.dumps(rows, ensure_ascii=False, indent=2)
+    if len(output) > max_chars:
+        output = output[:max_chars] + f"\n[TRUNCATED: shown {max_chars} chars]"
+    if len(rows) >= max_rows:
+        output += f"\n[NOTE: output capped at {max_rows} rows]"
+    return output
 
 def read_file(file_address: str | Path, max_chars: int = DEFAULT_MAX_CHARS) -> str:
     """Read a text file (or the beginning of a large one).

@@ -23,8 +23,9 @@ LEVEL_TO_TEMP: dict[str, float] = {
 }
 
 _READ      = [read_file, read_lines, search_file, file_info, list_dir,
-              read_pdf, search_dir, grep_files, read_file_smart]
-_WRITE     = [write_file, create_dir, delete_file_or_dir, move_file]
+              read_pdf, search_dir, grep_files, read_file_smart,
+              read_json, read_csv]
+_WRITE     = [write_file, write_json, write_csv, create_dir, delete_file_or_dir, move_file]
 _SYS       = [get_machine_data]
 _MEM       = [recall_summary]
 _MATH      = [calculate]
