@@ -31,7 +31,7 @@ _MEM       = [recall_summary]
 _MATH      = [calculate]
 _TIME      = [get_datetime]
 _TERMINAL  = [terminal]
-_WEB       = [search_web_text, read_webpage, get_response]
+_WEB       = [search_web_text, read_webpage, get_response, http_request]
 
 TOOL_GROUPS: dict[str, list] = {
     "read":   _READ,

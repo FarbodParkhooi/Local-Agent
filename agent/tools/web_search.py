@@ -1,6 +1,7 @@
 from urllib.parse import urlparse
 from bs4 import BeautifulSoup
 from ddgs import DDGS
+import json
 import requests
 
 def search_web_text(query: str, region: str = "us-en", timelimit: str | None = None, max_results: int | None = 10, page: int = 1, block_desc: bool = False):
@@ -142,3 +143,85 @@ def get_response(url: str, timeout: int = 15, allow_redirects: bool = False) -> 
         return f"website is up(request status: {req_status})" if req_status == 200 else f"Not 200(request status: {req_status})"
     except Exception as exc:
         return f"ERROR: {exc}"
+
+
+def http_request(url: str, method: str = "GET", params: dict | None = None,
+                 headers: dict | None = None, json_body=None, body: str | None = None,
+                 timeout: int = 15, allow_redirects: bool = False,
+                 max_chars: int = 12000) -> str:
+    """Send an HTTP request and return its status, headers, and response body.
+
+    Use ``json_body`` for JSON APIs and ``body`` for a raw text request body.
+    Only HTTP and HTTPS URLs are accepted. Binary response bodies are omitted.
+
+    Args:
+        url: URL to request. Must start with ``http://`` or ``https://``.
+        method: HTTP method, such as GET, POST, PUT, PATCH, DELETE, or HEAD.
+        params: Optional query-string parameters as a dictionary.
+        headers: Optional request headers as a dictionary.
+        json_body: Optional JSON-serializable request body. Do not use with body.
+        body: Optional raw text request body. Do not use with json_body.
+        timeout: Seconds to wait for the response (default 15).
+        allow_redirects: Follow redirects when True (default False).
+        max_chars: Maximum response body characters to return (default 12000).
+
+    Returns:
+        A formatted response containing the status code, final URL, selected
+        response headers, and a text or JSON response body.
+    """
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return "ERROR: URL must use a valid http:// or https:// address"
+    if json_body is not None and body is not None:
+        return "ERROR: provide either json_body or body, not both"
+    if not isinstance(method, str) or not method.strip():
+        return "ERROR: method cannot be empty"
+
+    method = method.strip().upper()
+    allowed_methods = {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}
+    if method not in allowed_methods:
+        return f"ERROR: unsupported HTTP method: {method}"
+
+    try:
+        response = requests.request(
+            method=method,
+            url=url,
+            params=params,
+            headers=headers or {"User-Agent": "Local-Agent/1.0"},
+            json=json_body,
+            data=body,
+            timeout=timeout,
+            allow_redirects=allow_redirects,
+        )
+        content_type = response.headers.get("Content-Type", "")
+        selected_headers = {
+            key: value for key, value in response.headers.items()
+            if key.lower() in {"content-type", "content-length", "location", "server", "retry-after"}
+        }
+        result = {
+            "status_code": response.status_code,
+            "reason": response.reason,
+            "url": response.url,
+            "headers": selected_headers,
+        }
+        is_text = (not content_type or content_type.lower().startswith("text/")
+                   or "json" in content_type.lower() or "xml" in content_type.lower()
+                   or "javascript" in content_type.lower())
+        if is_text:
+            text = response.text
+            if "json" in content_type.lower():
+                try:
+                    result["body"] = json.loads(text)
+                except json.JSONDecodeError:
+                    result["body"] = text[:max_chars]
+            else:
+                result["body"] = text[:max_chars]
+            if len(text) > max_chars:
+                result["body_truncated"] = True
+        else:
+            result["body"] = "[binary response body omitted]"
+        return json.dumps(result, ensure_ascii=False, indent=2, default=str)
+    except requests.RequestException as exc:
+        return f"ERROR: HTTP request failed: {type(exc).__name__}: {exc}"
+    except Exception as exc:
+        return f"ERROR: {type(exc).__name__}: {exc}"

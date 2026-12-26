@@ -122,3 +122,6 @@ Web tools:
 - You can search deeper by reading a webpage data, use tool "read_webpage". But ALWAYS pass an
   existing website url or you will get error
 - You can check if a website is up on the user's network by using "get_response" tool
+- Use "http_request" for direct HTTP APIs or requests that need a method, query
+  parameters, headers, or a JSON body. Use json_body for JSON requests and
+  body for raw text; never provide both. Only use http:// or https:// URLs.
