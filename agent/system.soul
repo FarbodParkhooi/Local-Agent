@@ -126,6 +126,8 @@ Web tools:
 - Use "http_request" for direct HTTP APIs or requests that need a method, query
   parameters, headers, or a JSON body. Use json_body for JSON requests and
   body for raw text; never provide both. Only use http:// or https:// URLs.
+- Use "download_file" when the user asks to save a remote resource locally. Pass
+  the complete URL and destination path; downloads are capped at 50,000,000 bytes.
 
 
 Git tools:

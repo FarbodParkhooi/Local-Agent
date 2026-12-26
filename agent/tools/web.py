@@ -3,6 +3,7 @@ from bs4 import BeautifulSoup
 from ddgs import DDGS
 import json
 import requests
+from pathlib import Path
 
 def search_web_text(query: str, region: str = "us-en", timelimit: str | None = None, max_results: int | None = 10, page: int = 1, block_desc: bool = False):
     """Search the internet for relevant webpages.
@@ -225,3 +226,71 @@ def http_request(url: str, method: str = "GET", params: dict | None = None,
         return f"ERROR: HTTP request failed: {type(exc).__name__}: {exc}"
     except Exception as exc:
         return f"ERROR: {type(exc).__name__}: {exc}"
+
+
+def download_file(url: str, destination: str | Path, timeout: int = 30,
+                  max_bytes: int = 50_000_000) -> str:
+    """Download an HTTP or HTTPS resource to a local file.
+
+    The response is streamed to a temporary file and moved into place only
+    after the download completes. Existing destination files are overwritten.
+
+    Args:
+        url: HTTP or HTTPS URL to download.
+        destination: Local path where the downloaded file will be saved.
+        timeout: Seconds to wait for connection and data (default 30).
+        max_bytes: Maximum allowed download size (default 50,000,000 bytes).
+
+    Returns:
+        A success message containing the destination and byte count, or an error.
+    """
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return "ERROR: URL must use a valid http:// or https:// address"
+    if max_bytes <= 0:
+        return "ERROR: max_bytes must be greater than zero"
+
+    target = Path(destination)
+    if target.exists() and target.is_dir():
+        return f"ERROR: destination is a directory: {destination}"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(target.name + ".part")
+
+    try:
+        response = requests.get(
+            url,
+            headers={"User-Agent": "Local-Agent/1.0"},
+            timeout=timeout,
+            allow_redirects=True,
+            stream=True,
+        )
+        response.raise_for_status()
+        content_length = response.headers.get("Content-Length")
+        if content_length:
+            try:
+                if int(content_length) > max_bytes:
+                    return f"ERROR: download is larger than max_bytes ({max_bytes})"
+            except ValueError:
+                pass
+
+        total = 0
+        with temporary.open("wb") as handle:
+            for chunk in response.iter_content(chunk_size=64 * 1024):
+                if not chunk:
+                    continue
+                total += len(chunk)
+                if total > max_bytes:
+                    return f"ERROR: download exceeded max_bytes ({max_bytes})"
+                handle.write(chunk)
+        temporary.replace(target)
+        return f"OK: downloaded {total} bytes to {target}"
+    except requests.RequestException as exc:
+        return f"ERROR: download failed: {type(exc).__name__}: {exc}"
+    except Exception as exc:
+        return f"ERROR: {type(exc).__name__}: {exc}"
+    finally:
+        try:
+            if temporary.exists():
+                temporary.unlink()
+        except OSError:
+            pass
